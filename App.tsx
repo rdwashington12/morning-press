@@ -510,9 +510,10 @@ function EditorialComicStrip() {
   );
 }
 
-export default function App({ initialPreferences = {}, initialEdition = null, onSaveProfile = null, onSaveEdition = null, accountPanel = null } = {}) {
+export default function App({ initialPreferences = {}, initialEdition = null, onSaveProfile = null, onSaveEdition = null, accountPanel = null, onGenerateEdition = null, renderGoogleConnections = null } = {}) {
   const [prefs, setPrefs] = useState(() => ({ ...INITIAL_PREFERENCES, ...initialPreferences }));
   const [edition, setEdition] = useState(() => ({ ...INITIAL_EDITION, ...initialEdition }));
+  const [generating, setGenerating] = useState(false);
   const [savingAccount, setSavingAccount] = useState(false);
   const [studioOpen, setStudioOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
   const [studioTab, setStudioTab] = useState(accountPanel ? 'personalize' : 'sources');
@@ -605,7 +606,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
     setSavingAccount(true);
     try {
       if (kind === 'profile') {
-        await onSaveProfile(prefs);
+        await onSaveProfile({ ...prefs, feeds: customNewsSites });
         showToast('Profile saved.');
       } else {
         await onSaveEdition(prefs.mastheadTitle.trim() || 'My Ledger', edition);
@@ -615,6 +616,21 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
       showToast(kind === 'profile' ? 'Could not save the profile. Try again.' : 'Could not save the edition. Try again.');
     } finally {
       setSavingAccount(false);
+    }
+  };
+
+  const generateLiveEdition = async () => {
+    setGenerating(true);
+    try {
+      await onSaveProfile({ ...prefs, feeds: customNewsSites });
+      const news = await onGenerateEdition(customNewsSites, prefs.newsletterSenders || '', prefs.timezone);
+      setEdition({ ...INITIAL_EDITION, ...news });
+      setActivePageTab('ALL');
+      showToast(news.sourceNotes.length ? 'Edition generated. See Source notes on the front page.' : 'Edition generated.');
+    } catch {
+      showToast('Could not generate your edition. Try again.');
+    } finally {
+      setGenerating(false);
     }
   };
 
@@ -895,7 +911,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
     }
   ]);
 
-  const [customNewsSites, setCustomNewsSites] = useState([
+  const [customNewsSites, setCustomNewsSites] = useState(() => onGenerateEdition ? (Array.isArray(initialPreferences.feeds) ? initialPreferences.feeds : []) : [
     {
       id: 'site-1',
       name: 'Sample Business Journal',
@@ -923,6 +939,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
   ]);
 
   const activeInboxDispatches = useMemo(() => {
+    if (edition.isLiveEdition) return edition.inboxDispatches;
     const selected = discoveredNewsletters.filter((n) => n.enabled);
     if (selected.length === 0) return edition.inboxDispatches;
     return selected.map((n) => ({
@@ -935,7 +952,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
       body: n.body,
       editorsNote: n.editorsNote
     }));
-  }, [discoveredNewsletters, edition.inboxDispatches]);
+  }, [discoveredNewsletters, edition.inboxDispatches, edition.isLiveEdition]);
 
   const handleRemoveWatchlist = (symbol) => {
     setPrefs((prev) => ({
@@ -948,6 +965,20 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
     e.preventDefault();
     const raw = newPub.trim();
     if (!raw) return;
+    if (onGenerateEdition) {
+      try {
+        const parsed = new URL(raw);
+        if (parsed.protocol !== 'https:' || parsed.username || parsed.password || (parsed.port && parsed.port !== '443') || raw.length > 900) throw Error();
+        if (customNewsSites.length >= 6) return showToast('You can save up to six feeds.');
+        if (customNewsSites.some(site => site.feedUrl === parsed.href)) return showToast('This feed is already listed.');
+        setCustomNewsSites(sites => [...sites, { id: crypto.randomUUID(), name: parsed.hostname,
+          url: parsed.href, feedUrl: parsed.href, section: newPubSection, enabled: true }]);
+        setNewPub('');
+      } catch {
+        showToast('Enter a public HTTPS RSS or Atom link.');
+      }
+      return;
+    }
     const normalizedUrl = raw.startsWith('http') ? raw : `https://${raw}`;
     let hostname = raw;
     try {
@@ -1551,9 +1582,12 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
 
             </>}
 
+            {onGenerateEdition && <button type="button" onClick={generateLiveEdition} disabled={generating || savingAccount} className="mp-button">
+              {generating ? 'Generating…' : 'Generate edition'}
+            </button>}
             <button
               onClick={onSaveEdition ? () => saveAccountChanges('edition') : handleSaveArchive}
-              disabled={savingAccount}
+              disabled={savingAccount || generating}
               className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-white hover:bg-zinc-100 text-zinc-700 border border-zinc-300 text-xs font-medium transition"
               title="Save this edition to your archive"
             >
@@ -1632,8 +1666,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
             </nav>
 
             <div key={studioTab} className="studio-tab-content flex-1 space-y-4 text-sm">
-              {accountPanel && studioTab === 'sources' &&
-                <p className="text-xs text-zinc-600">Live feeds and Google sources are pending. This edition uses sample data.</p>}
+              {studioTab === 'sources' && renderGoogleConnections?.(prefs.newsletterSenders || '', newsletterSenders => setPrefs(previous => ({ ...previous, newsletterSenders })))}
 
               {studioTab === 'sources' && (
                 <div className="space-y-4">
@@ -1644,7 +1677,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                           News Sites &amp; RSS Feeds
                         </h3>
                         <p className="text-[11px] text-zinc-500">
-                          Add any news site or RSS URL to pull articles into your paper.
+                          Add a public RSS or Atom link and choose where its stories go.
                         </p>
                       </div>
                       <span className="font-mono-tabular text-[10px] bg-white border border-zinc-200 px-2 py-0.5 rounded text-zinc-600">
@@ -1655,7 +1688,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                     <form onSubmit={handleAddNewsSite} className="space-y-2">
                       <input
                         type="text"
-                        placeholder="e.g. theverge.com or RSS URL..."
+                        placeholder="https://example.com/rss.xml"
                         value={newPub}
                         onChange={(e) => setNewPub(e.target.value)}
                         className="w-full px-2.5 py-1.5 border border-zinc-300 rounded bg-white text-xs focus:outline-none focus:border-zinc-900"
@@ -1722,7 +1755,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                     </div>
                   </div>
 
-                  <div className="studio-section space-y-2.5">
+                  {!onGenerateEdition && <div className="studio-section space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-1.5">
@@ -1807,7 +1840,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                           </label>
                         ))}
                     </div>
-                  </div>
+                  </div>}
                 </div>
               )}
 
@@ -2393,9 +2426,9 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                 </div>
               )}
             </div>
-            {onSaveProfile && studioTab === 'personalize' &&
+            {onSaveProfile && ['personalize', 'sources'].includes(studioTab) &&
               <div className="studio-actions">
-                <button type="button" className="mp-button" disabled={savingAccount} onClick={() => saveAccountChanges('profile')}>{savingAccount ? 'Saving…' : 'Save profile'}</button>
+                <button type="button" className="mp-button" disabled={savingAccount || generating} onClick={() => saveAccountChanges('profile')}>{savingAccount ? 'Saving…' : studioTab === 'sources' ? 'Save sources' : 'Save profile'}</button>
               </div>}
             {accountPanel}
           </aside>
@@ -2426,7 +2459,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                       {prefs.mastheadTitle}
                     </h1>
                     <div className="border-t border-b border-[#111111] py-0.5 mt-1 flex items-center justify-between text-[9px] font-mono-tabular font-semibold tracking-wider text-[#111111]">
-                      <span>{edition.volume} · {edition.issueNumber}</span>
+                      <span>{[edition.volume, edition.issueNumber].filter(Boolean).join(' · ')}</span>
                       <span>{edition.dateFormatted}</span>
                       <span>{edition.dataTimestamp}</span>
                     </div>
@@ -2450,7 +2483,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                           {edition.leadStory.deck}
                         </p>
 
-                        <figure className="mb-1.5 border border-zinc-300 bg-zinc-50 p-1">
+                        {edition.leadStory.imageUrl && <figure className="mb-1.5 border border-zinc-300 bg-zinc-50 p-1">
                           <img
                             src={edition.leadStory.imageUrl}
                             alt={edition.leadStory.headline}
@@ -2461,7 +2494,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                           <figcaption className="text-[8px] font-editorial italic text-zinc-600 leading-tight pt-0.5 px-0.5">
                             {edition.leadStory.imageCaption}
                           </figcaption>
-                        </figure>
+                        </figure>}
 
                         <div className="border-t border-b border-zinc-300 py-0.5 mb-1 flex items-center justify-between text-[9px] font-editorial">
                           <span className="font-semibold text-zinc-900">{edition.leadStory.byline}</span>
@@ -2477,7 +2510,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                               <strong className="font-mono-tabular text-[9px] tracking-wide">
                                 {edition.leadStory.dateline}{' '}
                               </strong>
-                              {edition.leadStory.paragraphs[0]}
+                              {edition.leadStory.paragraphs[0] || (edition.isLiveEdition && edition.leadStory.sourceUrl ? 'This feed supplies a headline only.' : '')}
                             </p>
                             {edition.leadStory.paragraphs[1] && <p>{edition.leadStory.paragraphs[1]}</p>}
                             {edition.leadStory.paragraphs[5] && <p>{edition.leadStory.paragraphs[5]}</p>}
@@ -2490,6 +2523,11 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                         </div>
                       </article>
 
+                      {edition.frontBriefs?.map(item => <article key={item.id} className="mt-2 border-t border-zinc-400 pt-1">
+                        <h3 className="font-headline text-base font-bold">{item.headline}</h3>
+                        <p className="font-mono-tabular text-[8px]">{item.source}</p>
+                        <p className="font-editorial text-[10.5px]">{item.summary || 'This feed supplies a headline only.'}</p>
+                      </article>)}
                       <div className="mt-2 pt-1 border-t-2 border-[#111111] grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-2">
                         <div className="sm:border-r print:border-r sm:border-zinc-300 print:border-zinc-300 sm:pr-2 print:pr-2">
                           <div className="flex items-center justify-between border-b border-zinc-800 pb-0.5 mb-1">
@@ -2572,6 +2610,13 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                     </div>
 
                     <aside className="paper-front-rail col-span-12 md:col-span-3 print:col-span-3 flex flex-col justify-between space-y-1.5">
+                      {edition.isLiveEdition ? <div className="border-t border-zinc-800 pt-1 text-[10px]">
+                        <h3 className="font-mono-tabular font-bold uppercase tracking-wider">Source notes</h3>
+                        <ul className="mt-1 space-y-1">
+                          {edition.sourceNotes.length ? edition.sourceNotes.map((note, index) => <li key={index}>{note}</li>) : <li>Latest available items from your selected sources.</li>}
+                        </ul>
+                        <p className="mt-2">Markets and weather are unavailable in generated editions.</p>
+                      </div> : <>
                       <div className="border border-zinc-800 p-1.5 bg-white">
                         <div className="flex items-center justify-between border-b border-zinc-400 pb-0.5 mb-1">
                           <span className="font-mono-tabular font-bold text-[8.5px] uppercase tracking-wider">
@@ -2647,6 +2692,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                           Illustrative market data.
                         </div>
                       </div>
+                      </>}
                     </aside>
                   </div>
                 </div>
@@ -2674,7 +2720,13 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                     </span>
                   </header>
 
-                  {activeInboxDispatches.length > 0 && (() => {
+                  {edition.isLiveEdition ? (activeInboxDispatches.length ? activeInboxDispatches.map(item => (
+                    <article key={item.id} className="border-b border-zinc-400 py-2">
+                      <p className="font-mono-tabular text-[8px] uppercase">{item.newsletterName} · {item.receivedAt}</p>
+                      <h3 className="font-headline text-lg font-bold">{item.headline}</h3>
+                      <p className="whitespace-pre-line font-editorial text-[11px] leading-snug">{item.body[0] || 'Gmail did not supply readable text for this email.'}</p>
+                    </article>
+                  )) : <p className="font-editorial text-sm">No matching newsletters were available for this edition.</p>) : activeInboxDispatches.length > 0 && (() => {
                     const count = activeInboxDispatches.length;
                     const leadNl = activeInboxDispatches[0];
                     const remaining = activeInboxDispatches.slice(1);
@@ -3268,7 +3320,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                         {edition.readingRoomFeature.deck}
                       </p>
 
-                      <figure className="mb-2 border border-zinc-300 bg-zinc-50 p-1">
+                      {edition.readingRoomFeature.imageUrl && <figure className="mb-2 border border-zinc-300 bg-zinc-50 p-1">
                         <img
                           src={edition.readingRoomFeature.imageUrl}
                           alt={edition.readingRoomFeature.headline}
@@ -3279,7 +3331,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                         <figcaption className="text-[8px] font-editorial italic text-zinc-600 pt-0.5">
                           {edition.readingRoomFeature.imageCaption}
                         </figcaption>
-                      </figure>
+                      </figure>}
 
                       <div className="text-[9px] font-mono-tabular text-zinc-600 border-b border-zinc-300 pb-0.5 mb-1.5">
                         {edition.readingRoomFeature.byline} · {edition.readingRoomFeature.source}
@@ -3329,7 +3381,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
 
                       <div className="border border-zinc-300 bg-zinc-50 p-2">
                         <div className="font-mono-tabular font-bold text-[8.5px] uppercase tracking-wider border-b border-zinc-800 pb-0.5 mb-1">
-                          Wire Dispatches · Verified Briefs
+                        Wire Dispatches
                         </div>
                         <div className="space-y-1.5">
                           {edition.wireBriefs.map((b) => (
@@ -3353,7 +3405,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                       <span className="font-headline font-bold text-xs uppercase tracking-wider">
                         Local &amp; Metro Desk · {prefs.location}
                       </span>
-                      <button
+                      {!onGenerateEdition && <button
                         onClick={() => handleRegenerateSection('A3_LOCAL')}
                         disabled={regeneratingSection === 'A3_LOCAL'}
                         className="no-print text-[9.5px] font-mono-tabular text-zinc-600 hover:text-zinc-900 flex items-center gap-1"
@@ -3364,7 +3416,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                           }`}
                         />
                         <span>Refresh Local</span>
-                      </button>
+                      </button>}
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-3">
@@ -3611,7 +3663,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                       </div>
                     </div>
 
-                    <div className="col-span-12 md:col-span-6 print:col-span-6 flex flex-col justify-between space-y-2">
+                    {!edition.isLiveEdition && <div className="col-span-12 md:col-span-6 print:col-span-6 flex flex-col justify-between space-y-2">
                       <div>
                         <div className="flex items-center justify-between border-b border-stone-800 pb-0.5 mb-1">
                           <h3 className="font-headline font-bold text-xs uppercase tracking-wider">
@@ -3662,7 +3714,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                           </div>
                         </div>
                       </div>
-                    </div>
+                    </div>}
                   </div>
                 </div>
 

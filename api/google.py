@@ -6,6 +6,8 @@ import os
 import re
 import secrets
 from datetime import datetime, timedelta, timezone
+from email.utils import parseaddr
+from html import unescape
 from http.cookies import SimpleCookie
 from http.server import BaseHTTPRequestHandler
 from urllib.error import HTTPError
@@ -62,11 +64,29 @@ def invited(db, user_id):
 def google_get(path, token, **query):
     return read_json("https://www.googleapis.com/" + path + "?" + urlencode(query), token=token)
 
+def message_text(payload):
+    parts = [payload]
+    plain, markup = [], []
+    while parts and len(parts) < 100:
+        part = parts.pop()
+        parts.extend(reversed(part.get("parts", [])))
+        mime = part.get("mimeType")
+        data = part.get("body", {}).get("data")
+        if not data or mime not in ("text/plain", "text/html") or part.get("filename"):
+            continue
+        text = base64.urlsafe_b64decode(data + "=" * (-len(data) % 4)).decode("utf-8", errors="replace")
+        (plain if mime == "text/plain" else markup).append(text)
+    if plain:
+        return "\n\n".join(plain)
+    text = re.sub(r"<(script|style)\b[^>]*>.*?</\1>", "", "\n".join(markup), flags=re.I | re.S)
+    text = re.sub(r"</(?:p|div|h[1-6]|li)>|<br\b[^>]*>", "\n", text, flags=re.I)
+    return unescape(re.sub(r"<[^>]*>", " ", text))
+
 def get_items(service, bearer, senders):
     if service == "calendar":
         now = datetime.now(timezone.utc)
         data = google_get("calendar/v3/calendars/primary/events", bearer,
-            timeMin=now.isoformat(), timeMax=(now + timedelta(days=7)).isoformat(),
+            timeMin=(now - timedelta(days=1)).isoformat(), timeMax=(now + timedelta(days=7)).isoformat(),
             singleEvents="true", orderBy="startTime", maxResults=25)
         return [{"title": item.get("summary", "Calendar event"), "start": item["start"]}
                 for item in data.get("items", [])]
@@ -83,15 +103,20 @@ def get_items(service, bearer, senders):
               and re.fullmatch(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}", s.strip(), re.ASCII)]
     if not emails:
         return []
+    allowed_senders = {email.lower() for email in emails}
     data = google_get("gmail/v1/users/me/messages", bearer,
                       q="newer_than:7d {" + " ".join("from:" + s for s in emails) + "}", maxResults=12)
     items = []
     for message in data.get("messages", []):
         detail = google_get("gmail/v1/users/me/messages/" + quote(message["id"], safe=""), bearer,
-                            format="metadata")
+                            format="full")
         headers = {h["name"].lower(): h["value"] for h in detail.get("payload", {}).get("headers", [])}
-        items.append({"title":headers.get("subject","Newsletter"), "from": headers.get("from",""),
-                      "date":headers.get("date",""), "excerpt":detail.get("snippet","")})
+        if parseaddr(headers.get("from", ""))[1].lower() not in allowed_senders:
+            continue
+        text = message_text(detail.get("payload", {})) or unescape(detail.get("snippet", ""))
+        paragraphs = [" ".join(line.split()) for line in text.splitlines() if line.strip()]
+        items.append({"title": headers.get("subject", "Newsletter")[:220], "from": headers.get("from", "")[:220],
+                      "date":headers.get("date", "")[:100], "excerpt": "\n\n".join(paragraphs)[:2000]})
     return items
 
 class handler(BaseHTTPRequestHandler):
@@ -125,6 +150,9 @@ class handler(BaseHTTPRequestHandler):
                 if not invited(db, user["id"]):
                     return self.reply(403, {"error": "An invitation is required."})
                 if action == "status":
+                    for setting in ("PUBLIC_ORIGIN", "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET"):
+                        required(setting)
+                    cipher()
                     rows = db.execute("select service from morning_press_private.google_connections where user_id=%s",
                                       (user["id"],)).fetchall()
                     return self.reply(200, {"connected": [r[0] for r in rows]})

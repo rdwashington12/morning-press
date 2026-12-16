@@ -4,6 +4,7 @@ import { ChevronDown } from 'lucide-react';
 import App from './App';
 import GoogleConnections from './GoogleConnections';
 import ThemeToggle from './ThemeToggle';
+import { assembleLiveEdition, loadLiveSources, type Feed } from './liveEdition';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
@@ -139,8 +140,6 @@ function PrivateNewsroom({ session }: { session: Session }) {
       <span className="min-w-0 truncate" title={session.user.email}>{session.user.email}</span>
       <button type="button" className="mp-account-signout" onClick={signOut}>Sign out</button>
     </div>
-    {import.meta.env.VITE_GOOGLE_CONNECTIONS_READY === 'true' &&
-      <GoogleConnections token={session.access_token} />}
     </details>
     {status && <p className="mt-2 text-xs" role="status">{status}</p>}
   </section>;
@@ -150,6 +149,9 @@ function PrivateNewsroom({ session }: { session: Session }) {
       accountPanel={accountPanel}
       initialPreferences={{ readerName: session.user.user_metadata?.full_name || session.user.email || 'Reader', ...profile }}
       initialEdition={selected}
+      renderGoogleConnections={(senders, setSenders) => <GoogleConnections token={session.access_token} senders={senders} setSenders={setSenders} />}
+      onGenerateEdition={async (feeds: Feed[], senders: string, timezone: string) =>
+        assembleLiveEdition(await loadLiveSources(session.access_token, key, feeds, senders), timezone)}
       onSaveProfile={async preferences => {
         const result = await supabase!.from('morning_press_profiles').upsert({
           user_id: session.user.id,

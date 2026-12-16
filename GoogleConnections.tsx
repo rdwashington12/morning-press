@@ -6,9 +6,9 @@ const connections = [
   { key: 'tasks', name: 'Google Tasks' },
 ];
 
-type Item = { title: string; from?: string; excerpt?: string; due?: string; start?: { date?: string; dateTime?: string } };
+export type Item = { title: string; from?: string; excerpt?: string; date?: string; due?: string; start?: { date?: string; dateTime?: string } };
 
-async function googleRequest(token: string, body: object) {
+export async function googleRequest(token: string, body: object) {
   const response = await fetch('/api/google', {
     method: 'POST',
     headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
@@ -19,9 +19,9 @@ async function googleRequest(token: string, body: object) {
   return data;
 }
 
-export default function GoogleConnections({ token }: { token: string }) {
+export default function GoogleConnections({ token, senders, setSenders }: { token: string; senders: string; setSenders: (value: string) => void }) {
   const [connected, setConnected] = useState<string[]>([]);
-  const [senders, setSenders] = useState('');
+  const [available, setAvailable] = useState(false);
   const [results, setResults] = useState<Record<string, Item[]>>({});
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
@@ -29,8 +29,8 @@ export default function GoogleConnections({ token }: { token: string }) {
   useEffect(() => {
     let current = true;
     googleRequest(token, { action: 'status' })
-      .then(data => { if (current) setConnected(data.connected); })
-      .catch(() => { if (current) setMessage('The Google connection server is unavailable.'); });
+      .then(data => { if (current) { setConnected(data.connected); setAvailable(true); } })
+      .catch(() => { if (current) setMessage('Google sources are awaiting setup. You can still generate an edition from RSS feeds.'); });
     return () => { current = false; };
   }, [token]);
 
@@ -43,7 +43,7 @@ export default function GoogleConnections({ token }: { token: string }) {
       if (action === 'disconnect') {
         setConnected(values => values.filter(value => value !== service));
         setResults(values => ({ ...values, [service]: [] }));
-        setMessage('Connection removed from Morning Press.');
+        setMessage('Connection removed from My Ledger.');
       }
       if (action === 'sync') {
         setResults(values => ({ ...values, [service]: data.items }));
@@ -58,7 +58,7 @@ export default function GoogleConnections({ token }: { token: string }) {
 
   return <details className="no-print border-b border-stone-300 bg-white px-4 py-2 text-sm">
     <summary className="cursor-pointer font-semibold">Google connections</summary>
-    <p className="my-2">Connect each source and preview the data your account can access.</p>
+    <p className="my-2">Connect the sources you want in your edition.</p>
     <label className="block">Newsletter sender email addresses
       <input className="ml-2 border border-stone-400 px-2 py-1" value={senders}
         onChange={event => setSenders(event.target.value)} placeholder="sender@example.com" />
@@ -71,7 +71,7 @@ export default function GoogleConnections({ token }: { token: string }) {
           <button className="mr-3 underline" disabled={busy || (key === 'gmail' && !senders.trim())}
             onClick={() => act('sync', key)}>Preview data</button>
           <button className="underline" disabled={busy} onClick={() => act('disconnect', key)}>Disconnect</button>
-        </> : <button className="underline" disabled={busy} onClick={() => act('connect', key)}>Connect {name}</button>}
+        </> : <button className="underline disabled:opacity-50" disabled={busy || !available} onClick={() => act('connect', key)}>Connect {name}</button>}
         <ul>{results[key]?.map((item, i) => <li key={i} className="my-2">
           <b>{item.title}</b>{item.from && ' · ' + item.from}
           {item.start && ' · ' + (item.start.dateTime || item.start.date || '')}
