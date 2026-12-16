@@ -512,6 +512,7 @@ function EditorialComicStrip() {
 
 export default function App({ initialPreferences = {}, initialEdition = null, onSaveProfile = null, onSaveEdition = null, accountPanel = null, onGenerateEdition = null, renderGoogleConnections = null } = {}) {
   const [prefs, setPrefs] = useState(() => ({ ...INITIAL_PREFERENCES, ...initialPreferences }));
+  const newsletterSenderText = typeof prefs.newsletterSenders === 'string' ? prefs.newsletterSenders : '';
   const [edition, setEdition] = useState(() => ({ ...INITIAL_EDITION, ...initialEdition }));
   const [generating, setGenerating] = useState(false);
   const [savingAccount, setSavingAccount] = useState(false);
@@ -622,7 +623,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
   const generateLiveEdition = async () => {
     setGenerating(true);
     try {
-      const news = await onGenerateEdition(customNewsSites, prefs.newsletterSenders || '', prefs.timezone);
+      const news = await onGenerateEdition(customNewsSites, newsletterSenderText, prefs.timezone);
       setEdition({ ...INITIAL_EDITION, ...news });
       setActivePageTab('ALL');
       showToast(news.sourceNotes.length ? 'Edition generated. See Source notes on the front page.' : 'Edition generated.');
@@ -1667,7 +1668,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
             </nav>
 
             <div key={studioTab} className="studio-tab-content flex-1 space-y-4 text-sm">
-              {studioTab === 'sources' && renderGoogleConnections?.(prefs.newsletterSenders || '', newsletterSenders => setPrefs(previous => ({ ...previous, newsletterSenders })))}
+              {studioTab === 'sources' && renderGoogleConnections?.(newsletterSenderText, newsletterSenders => setPrefs(previous => ({ ...previous, newsletterSenders })))}
 
               {studioTab === 'sources' && (
                 <div className="space-y-4">
