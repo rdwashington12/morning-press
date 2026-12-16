@@ -622,7 +622,6 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
   const generateLiveEdition = async () => {
     setGenerating(true);
     try {
-      await onSaveProfile({ ...prefs, feeds: customNewsSites });
       const news = await onGenerateEdition(customNewsSites, prefs.newsletterSenders || '', prefs.timezone);
       setEdition({ ...INITIAL_EDITION, ...news });
       setActivePageTab('ALL');
