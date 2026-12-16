@@ -7,6 +7,7 @@ const connections = [
 ];
 
 export type Item = { title: string; from?: string; excerpt?: string; date?: string; due?: string; start?: { date?: string; dateTime?: string } };
+type Newsletter = { email: string; name: string; latestSubject: string; count: number };
 
 export async function googleRequest(token: string, body: object) {
   const response = await fetch('/api/google', {
@@ -25,6 +26,12 @@ export default function GoogleConnections({ token, senders, setSenders }: { toke
   const [results, setResults] = useState<Record<string, Item[]>>({});
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
+  const [newsletters, setNewsletters] = useState<Newsletter[] | null>(null);
+  const [search, setSearch] = useState('');
+  const selectedSenders = [...new Set(senders.split(',').map(value => value.trim().toLowerCase()).filter(Boolean))];
+  const choices = [...selectedSenders.filter(email => !newsletters?.some(item => item.email === email))
+    .map(email => ({ email, name: email, latestSubject: '', count: 0 })), ...(newsletters ?? [])];
+  const visibleChoices = choices.filter(item => `${item.name} ${item.email}`.toLowerCase().includes(search.trim().toLowerCase()));
 
   useEffect(() => {
     let current = true;
@@ -36,13 +43,20 @@ export default function GoogleConnections({ token, senders, setSenders }: { toke
 
   async function act(action: string, service: string) {
     setBusy(true);
-    setMessage('');
+    setMessage(action === 'discover' ? 'Scanning recent Gmail headers…' : '');
     try {
       const data = await googleRequest(token, { action, service, senders: senders.split(',') });
+      if (action === 'discover') {
+        if (!Array.isArray(data.newsletters)) throw new Error('Gmail did not return a newsletter list.');
+        setNewsletters(data.newsletters);
+        setSearch('');
+        setMessage(data.newsletters.length ? `${data.newsletters.length} possible newsletter senders found.` : 'No newsletter senders were found in the recent scan.');
+      }
       if (action === 'connect') window.location.assign(data.url);
       if (action === 'disconnect') {
         setConnected(values => values.filter(value => value !== service));
         setResults(values => ({ ...values, [service]: [] }));
+        if (service === 'gmail') setNewsletters(null);
         setMessage('Connection removed from My Ledger.');
       }
       if (action === 'sync') {
@@ -56,17 +70,48 @@ export default function GoogleConnections({ token, senders, setSenders }: { toke
     }
   }
 
-  return <details className="no-print border-b border-stone-300 bg-white px-4 py-2 text-sm">
+  function toggleSender(email: string) {
+    const next = selectedSenders.includes(email) ? selectedSenders.filter(item => item !== email) : [...selectedSenders, email];
+    setSenders(next.join(', '));
+  }
+
+  return <details open className="no-print border-b border-stone-300 bg-white px-4 py-2 text-sm">
     <summary className="cursor-pointer font-semibold">Google connections</summary>
-    <p className="my-2">Connect the sources you want in your edition.</p>
-    <label className="block">Newsletter sender email addresses
-      <input className="ml-2 border border-stone-400 px-2 py-1" value={senders}
-        onChange={event => setSenders(event.target.value)} placeholder="sender@example.com" />
-    </label>
     {connections.map(({ key, name }) => {
       const isConnected = connected.includes(key);
       return <section className="my-2 border-t border-stone-200 py-2" key={key}>
-        <strong className="mr-3">{name}</strong>
+        <div className="mb-1 flex items-center justify-between gap-2"><strong>{name}</strong>
+          {isConnected && <span className="text-xs text-zinc-500">Connected</span>}
+        </div>
+        {isConnected && key === 'gmail' && <div className="mb-3 space-y-2">
+          <p className="text-xs text-zinc-600">Scan recent Gmail sender and subject details. Only the senders you pick are used for the edition.</p>
+          <div className="flex items-center justify-between gap-2">
+            <button type="button" className="mp-button" disabled={busy} onClick={() => act('discover', 'gmail')}>
+              {newsletters === null ? 'Find my newsletters' : 'Scan again'}
+            </button>
+            <span className="text-xs text-zinc-600">{selectedSenders.length}/12 selected</span>
+          </div>
+          {choices.length > 0 && <>
+            <input aria-label="Search detected newsletters" type="search" value={search} onChange={e => setSearch(e.target.value)}
+              placeholder="Find a newsletter" className="w-full rounded border border-zinc-300 bg-white px-2 py-1.5 text-xs" />
+            <div className="max-h-64 divide-y divide-zinc-200 overflow-y-auto rounded border border-zinc-200">
+              {visibleChoices.map(item => <label key={item.email} className="flex cursor-pointer items-start gap-2 p-2">
+                <input type="checkbox" className="mt-0.5" checked={selectedSenders.includes(item.email)}
+                  disabled={!selectedSenders.includes(item.email) && selectedSenders.length >= 12}
+                  onChange={() => toggleSender(item.email)} />
+                <span className="min-w-0"><span className="block break-words text-xs font-semibold">{item.name}</span>
+                  {item.name !== item.email && <span className="block break-all text-[10px] text-zinc-600">{item.email}</span>}
+                  {item.latestSubject && <span className="block truncate text-[10px] text-zinc-500">{item.latestSubject}</span>}
+                </span>
+              </label>)}
+              {!visibleChoices.length && <p className="p-2 text-xs">No senders match that search.</p>}
+            </div>
+          </>}
+          <details className="text-xs"><summary className="cursor-pointer underline">Edit sender addresses manually</summary>
+            <input aria-label="Newsletter sender email addresses" className="mt-1 w-full rounded border border-zinc-300 bg-white px-2 py-1"
+              value={senders} onChange={event => setSenders(event.target.value)} placeholder="sender@example.com" />
+          </details>
+        </div>}
         {isConnected ? <>
           <button className="mr-3 underline" disabled={busy || (key === 'gmail' && !senders.trim())}
             onClick={() => act('sync', key)}>Preview data</button>

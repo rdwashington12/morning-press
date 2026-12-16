@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import ThemeToggle from './ThemeToggle';
+import NewsSourcePicker from './NewsSourcePicker';
 import {
   Newspaper,
   Printer,
@@ -513,6 +514,7 @@ function EditorialComicStrip() {
 export default function App({ initialPreferences = {}, initialEdition = null, onSaveProfile = null, onSaveEdition = null, accountPanel = null, onGenerateEdition = null, renderGoogleConnections = null } = {}) {
   const [prefs, setPrefs] = useState(() => ({ ...INITIAL_PREFERENCES, ...initialPreferences }));
   const newsletterSenderText = typeof prefs.newsletterSenders === 'string' ? prefs.newsletterSenders : '';
+  const [sourceView, setSourceView] = useState('publishers');
   const [edition, setEdition] = useState(() => ({ ...INITIAL_EDITION, ...initialEdition }));
   const [generating, setGenerating] = useState(false);
   const [savingAccount, setSavingAccount] = useState(false);
@@ -963,24 +965,29 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
     }));
   };
 
+  const addLiveFeed = (raw, section, name) => {
+    let parsed;
+    try {
+      parsed = new URL(raw.trim());
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password || (parsed.port && parsed.port !== '443') || parsed.href.length > 900) throw Error();
+    } catch {
+      showToast('Enter a public HTTPS RSS or Atom link.');
+      return false;
+    }
+    if (customNewsSites.length >= 6 || customNewsSites.some(site => site.feedUrl === parsed.href)) {
+      showToast(customNewsSites.length >= 6 ? 'You can save up to six feeds.' : 'This feed is already listed.');
+      return false;
+    }
+    const site = { id: crypto.randomUUID(), name: name || parsed.hostname, url: parsed.href,
+      feedUrl: parsed.href, section, enabled: true };
+    setCustomNewsSites(sites => [...sites, site]);
+    return true;
+  };
+
   const handleAddNewsSite = (e) => {
     e.preventDefault();
     const raw = newPub.trim();
     if (!raw) return;
-    if (onGenerateEdition) {
-      try {
-        const parsed = new URL(raw);
-        if (parsed.protocol !== 'https:' || parsed.username || parsed.password || (parsed.port && parsed.port !== '443') || raw.length > 900) throw Error();
-        if (customNewsSites.length >= 6) return showToast('You can save up to six feeds.');
-        if (customNewsSites.some(site => site.feedUrl === parsed.href)) return showToast('This feed is already listed.');
-        setCustomNewsSites(sites => [...sites, { id: crypto.randomUUID(), name: parsed.hostname,
-          url: parsed.href, feedUrl: parsed.href, section: newPubSection, enabled: true }]);
-        setNewPub('');
-      } catch {
-        showToast('Enter a public HTTPS RSS or Atom link.');
-      }
-      return;
-    }
     const normalizedUrl = raw.startsWith('http') ? raw : `https://${raw}`;
     let hostname = raw;
     try {
@@ -1668,9 +1675,22 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
             </nav>
 
             <div key={studioTab} className="studio-tab-content flex-1 space-y-4 text-sm">
-              {studioTab === 'sources' && renderGoogleConnections?.(newsletterSenderText, newsletterSenders => setPrefs(previous => ({ ...previous, newsletterSenders })))}
+              {studioTab === 'sources' && onGenerateEdition && <>
+                <div className="grid grid-cols-2 gap-1" aria-label="Source type">
+                  {[['publishers', 'Publishers'], ['google', 'Gmail & Google']].map(([id, label]) => <button
+                    type="button" className="studio-tab" key={id} aria-pressed={sourceView === id} onClick={() => setSourceView(id)}>{label}</button>)}
+                </div>
+                <div hidden={sourceView !== 'publishers'}>
+                  <NewsSourcePicker feeds={customNewsSites} addFeed={addLiveFeed}
+                    updateFeed={(id, update) => setCustomNewsSites(sites => sites.map(site => site.id === id ? { ...site, ...update } : site))}
+                    removeFeed={id => setCustomNewsSites(sites => sites.filter(site => site.id !== id))} />
+                </div>
+                <div hidden={sourceView !== 'google'}>
+                  {renderGoogleConnections?.(newsletterSenderText, newsletterSenders => setPrefs(previous => ({ ...previous, newsletterSenders })))}
+                </div>
+              </>}
 
-              {studioTab === 'sources' && (
+              {studioTab === 'sources' && !onGenerateEdition && (
                 <div className="space-y-4">
                   <div className="studio-section space-y-2.5">
                     <div className="flex items-center justify-between">

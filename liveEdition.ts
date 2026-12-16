@@ -37,7 +37,7 @@ export async function loadLiveSources(token: string, key: string, feeds: Feed[],
 
   if (connections.status === 'fulfilled' && Array.isArray(connections.value.connected)) {
     const connected = (Object.keys(services) as Service[]).filter(service => connections.value.connected.includes(service));
-    if (connected.includes('gmail') && !senders.length) notes.push('Add newsletter sender addresses to include Gmail.');
+    if (connected.includes('gmail') && !senders.length) notes.push('Choose Gmail newsletters under News & newsletters.');
     await Promise.all(connected.filter(service => service !== 'gmail' || senders.length).map(async service => {
       try {
         const result = await googleRequest(token, { action: 'sync', service, senders });

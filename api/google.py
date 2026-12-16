@@ -5,7 +5,9 @@ import json
 import os
 import re
 import secrets
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from email.header import decode_header, make_header
 from email.utils import parseaddr
 from html import unescape
 from http.cookies import SimpleCookie
@@ -62,7 +64,60 @@ def invited(db, user_id):
     """, (user_id,)).fetchone() is not None
 
 def google_get(path, token, **query):
-    return read_json("https://www.googleapis.com/" + path + "?" + urlencode(query), token=token)
+    return read_json("https://www.googleapis.com/" + path + "?" + urlencode(query, doseq=True), token=token)
+
+GMAIL_MESSAGES = "gmail/v1/users/me/messages"
+EMAIL_ADDRESS = re.compile(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}", re.ASCII)
+
+def display_header(value):
+    try:
+        return str(make_header(decode_header(value))).strip()
+    except (LookupError, UnicodeError, ValueError):
+        return value.strip()
+
+def discover_newsletters(bearer):
+    """Find candidate senders using message headers, without reading message bodies."""
+    window = "newer_than:60d -in:sent"
+    with ThreadPoolExecutor(max_workers=10) as pool:
+        lookups = [pool.submit(google_get, GMAIL_MESSAGES, bearer, q=query,
+                              maxResults=limit, fields="messages(id)") for query, limit in (
+            (window + " -category:promotions", 55), (window + " category:promotions", 20))]
+        ids = dict.fromkeys(row["id"] for lookup in lookups for row in lookup.result().get("messages", []))
+
+        def metadata(message_id):
+            try:
+                return google_get(GMAIL_MESSAGES + "/" + quote(message_id, safe=""), bearer,
+                    format="metadata", metadataHeaders=["From", "Subject", "List-ID", "List-Unsubscribe", "Precedence"],
+                    fields="internalDate,payload(headers)")
+            except HTTPError as error:
+                if error.code == 404:
+                    return None
+                raise
+
+        candidates = {}
+        for item in pool.map(metadata, ids):
+            if not item:
+                continue
+            headers = {h["name"].lower(): h["value"] for h in item.get("payload", {}).get("headers", [])}
+            name, address = parseaddr(headers.get("from", ""))
+            address = address.lower()
+            if not EMAIL_ADDRESS.fullmatch(address):
+                continue
+            subject = display_header(headers.get("subject", ""))
+            strong = bool(headers.get("list-id")) or bool(re.search(r"\b(newsletter|digest|briefing|roundup)\b", subject, re.I))
+            if not strong and not headers.get("list-unsubscribe"):
+                continue
+            if re.search(r"\b(receipt|verification code|password reset|order confirmation|security alert)\b", subject, re.I):
+                continue
+            recent = int(item.get("internalDate", 0))
+            candidate = candidates.setdefault(address, {"email": address, "name": address,
+                "latestSubject": "", "count": 0, "recent": -1, "strong": False})
+            candidate["count"] += 1
+            candidate["strong"] = candidate["strong"] or strong
+            if recent > candidate["recent"]:
+                candidate.update(name=(display_header(name) or address)[:100], latestSubject=subject[:160], recent=recent)
+    ranked = sorted(candidates.values(), key=lambda item: (item["strong"], item["count"], item["recent"]), reverse=True)
+    return [{key: item[key] for key in ("email", "name", "latestSubject", "count")} for item in ranked[:40]]
 
 def message_text(payload):
     parts = [payload]
@@ -100,7 +155,7 @@ def get_items(service, bearer, senders):
             if item.get("status") == "needsAction"
         ][:30]
     emails = [s.strip() for s in senders[:12] if isinstance(s, str)
-              and re.fullmatch(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}", s.strip(), re.ASCII)]
+              and EMAIL_ADDRESS.fullmatch(s.strip())]
     if not emails:
         return []
     allowed_senders = {email.lower() for email in emails}
@@ -167,10 +222,12 @@ class handler(BaseHTTPRequestHandler):
                                (user["id"], service))
                     db.commit()
                     return self.reply(200, {"connected": False})
-                if action != "sync" or not row:
+                if not row or (action != "sync" and not (action == "discover" and service == "gmail")):
                     return self.reply(409, {"error": "Connect Google before syncing."})
                 refresh = cipher().decrypt(row[0].encode()).decode()
                 token = exchange(refresh_token=refresh, grant_type="refresh_token")
+                if action == "discover":
+                    return self.reply(200, {"newsletters": discover_newsletters(token["access_token"])})
                 return self.reply(200, {"items": get_items(service, token["access_token"], request.get("senders") or [])})
         except HTTPError as error:
             if error.code in (400, 401, 403):
