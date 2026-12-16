@@ -1,1 +1,1 @@
-module.exports = { content: ['./index.html', './main.tsx', './App.tsx'], theme: { extend: {} }, plugins: [] };
+module.exports = { content: ['./index.html', './*.tsx'], theme: { extend: {} }, plugins: [] };

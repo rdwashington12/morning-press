@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
+import ThemeToggle from './ThemeToggle';
 import {
   Newspaper,
   Printer,
   Settings,
-  Sliders,
+  PanelLeftClose,
+  PanelLeftOpen,
   CheckCircle2,
   AlertTriangle,
   RefreshCw,
@@ -39,7 +41,7 @@ import {
 } from 'lucide-react';
 
 /**
- * Morning Press — Personal Broadsheet Newspaper & Editorial Studio
+ * My Ledger — Personal Broadsheet Newspaper & Editorial Studio
  *
  * Features:
  * - Authentic 4-Page US Letter Broadsheet Layout (A1 Front Page, A2 Inbox, A3 Reading Room & Local, A4 Puzzles & Almanac)
@@ -52,33 +54,30 @@ import {
  */
 
 const INITIAL_PREFERENCES = {
-  mastheadTitle: 'The Ryan Times',
-  readerName: 'Ryan Vance',
-  location: 'Baltimore, MD',
+  mastheadTitle: 'The Sample Times',
+  readerName: 'Demo Reader',
+  location: 'Riverton',
   timezone: 'America/New_York (EST)',
   editionMode: 'DEMO_SAMPLE',
   subscriptionTier: 'DAILY_PRINT',
   stripeStatus: 'Active (Test Mode)',
   morningDeliveryTime: '06:30 AM',
   selectedPublications: [
-    'Financial Times',
-    'The Economist',
-    'Reuters Wire',
-    'Baltimore Banner',
-    'MIT Technology Review'
+    'Sample Business Journal',
+    'Sample Economics Weekly',
+    'Sample Wire',
+    'Riverton Gazette',
+    'Sample Technology Review'
   ],
   newsletterSenders: [
-    { id: 'nl-1', name: 'Stratechery', author: 'Ben Thompson', enabled: true },
-    { id: 'nl-2', name: 'Money Stuff', author: 'Matt Levine', enabled: true },
-    { id: 'nl-3', name: 'SemiAnalysis', author: 'Dylan Patel', enabled: true },
-    { id: 'nl-4', name: 'The Chesapeake Brief', author: 'Claire Lindqvist', enabled: false }
+    { id: 'nl-1', name: 'Technology Dispatch', author: 'Sample Technology Desk', enabled: true },
+    { id: 'nl-2', name: 'Markets Dispatch', author: 'Sample Finance Desk', enabled: true },
+    { id: 'nl-3', name: 'Hardware Dispatch', author: 'Sample Research Desk', enabled: true },
+    { id: 'nl-4', name: 'The Riverton Brief', author: 'Sample Local Desk', enabled: false }
   ],
   watchlist: [
-    { symbol: 'SPY', name: 'S&P 500 ETF', price: '598.42', change: '+0.64%', up: true, updated: '06:15 EST' },
-    { symbol: 'NVDA', name: 'NVIDIA Corp.', price: '142.80', change: '+2.18%', up: true, updated: '06:15 EST' },
-    { symbol: 'MSFT', name: 'Microsoft', price: '446.15', change: '-0.31%', up: false, updated: '06:15 EST' },
-    { symbol: 'US10Y', name: '10-Yr Treasury', price: '4.18%', change: '-0.04%', up: false, updated: '06:15 EST' },
-    { symbol: 'BTC', name: 'Bitcoin Spot', price: '96,420', change: '+1.45%', up: true, updated: '06:15 EST' }
+    { symbol: 'DEMO', name: 'Example index', price: '598.42', change: '+0.64%', up: true, updated: 'Sample' },
+    { symbol: 'TEST', name: 'Example equity', price: '142.80', change: '+2.18%', up: true, updated: 'Sample' }
   ]
 };
 
@@ -94,43 +93,38 @@ const INITIAL_EDITION = {
     id: 'story-lead',
     kicker: 'INFRASTRUCTURE & ENERGY',
     headline: 'Grid Operators Accelerate High-Voltage Expansion as Data Center Load Surges',
-    deck: 'Regional transmission planners approve $14.2 billion in interregional corridors to prevent winter capacity shortfalls across the Mid-Atlantic.',
-    byline: 'By Eleanor Vance and Marcus Chen',
-    source: 'Reuters Wire & Financial Times',
+    deck: 'Regional transmission planners approve $14.2 billion in interregional corridors to prevent winter capacity shortfalls across the regional.',
+    byline: 'By Demo News Desk',
+    source: 'Sample Wire & Sample Business Journal',
     sourceUrl: 'https://example.com/grid-expansion-2026',
     publishedAt: 'Dec. 15, 2026 · 05:40 AM EST',
-    dateline: 'BALTIMORE —',
+    dateline: 'RIVERTON —',
     imageUrl: 'https://images.unsplash.com/photo-1473341304170-971dccb5ac1e?auto=format&fit=crop&w=1000&q=80',
-    imageCaption: 'High-voltage transmission towers outside Baltimore during early morning fog. Planners say new lines will triple north-south transfer capacity by 2029. (Photo: Wire Archive)',
+    imageCaption: 'High-voltage transmission towers outside Riverton during early morning fog. Planners say new lines will triple north-south transfer capacity by 2029. (Photo: Wire Archive)',
     paragraphs: [
       'Regional power grid operators across the eastern United States approved a $14.2 billion transmission blueprint early Tuesday, marking the largest coordinated expansion of high-voltage corridors in two decades as industrial electrification and artificial intelligence campuses strain legacy substations.',
-      'Under the joint framework adopted by PJM Interconnection and neighboring authorities, utilities will construct 1,850 miles of 765-kilovolt lines linking Midwest wind generation with Mid-Atlantic load centers. Peak winter electricity demand forecasts have climbed 11 percent since 2024, outpacing retirements of aging coal and gas turbines.',
+      'Under the joint framework adopted by PJM Interconnection and neighboring authorities, utilities will construct 1,850 miles of 765-kilovolt lines linking Midwest wind generation with regional load centers. Peak winter electricity demand forecasts have climbed 11 percent since 2024, outpacing retirements of aging coal and gas turbines.',
       'Consumer advocates warned that household distribution charges could rise roughly $4.50 per month once construction begins next autumn, though grid economists counter that congestion savings will offset wholesale price spikes during extreme cold snaps.',
       'Federal regulators are expected to open a 45-day public comment period in January before issuing final right-of-way permits.',
-      'Municipal leaders in several Mid-Atlantic counties welcomed the investment as a spur to high-wage substation construction and apprenticeship programs, even as rural landowners urged early transparency on easement compensation and agricultural crossings.',
+      'Municipal leaders in several regional counties welcomed the investment as a spur to high-wage substation construction and apprenticeship programs, even as rural landowners urged early transparency on easement compensation and agricultural crossings.',
       'Grid engineers also noted that battery energy storage arrays co-located near coastal substations are beginning to shave afternoon peaking costs during seasonal demand spikes.'
     ]
   },
   todaySchedule: [
-    { id: 'cal-1', time: '08:30 AM', title: 'Q1 Editorial & Product Roadmap Review', location: 'Zoom · Room 4B' },
-    { id: 'cal-2', time: '11:00 AM', title: 'Print Typography & Paper Stock Proofing', location: 'Harbor East Studio' },
-    { id: 'cal-3', time: '02:15 PM', title: '1:1 with Infrastructure Engineering Lead', location: 'Google Meet' },
-    { id: 'cal-4', time: '05:30 PM', title: 'Dentist Appointment — Dr. K. Patel', location: 'Charles St. Clinic' }
+    { id: 'demo-event-1', time: '09:00 AM', title: 'Sample planning meeting', location: 'Meeting room' },
+    { id: 'demo-event-2', time: '11:00 AM', title: 'Sample design review', location: '' },
+    { id: 'demo-event-3', time: '02:00 PM', title: 'Sample print proof', location: '' }
   ],
   todayTasks: [
-    { id: 'tsk-1', text: 'Approve final Q4 quarterly letter copy before 1:00 PM', done: false, priority: 'High' },
-    { id: 'tsk-2', text: 'Confirm holiday flight itinerary & seat assignments', done: true, priority: 'Normal' },
-    { id: 'tsk-3', text: 'Renew annual library & archival press credentials', done: false, priority: 'Normal' },
-    { id: 'tsk-4', text: 'Review regional bond yield commentary before afternoon brief', done: false, priority: 'Normal' }
+    { id: 'demo-task-1', text: 'Review the sample front page', done: false, priority: 'Normal' },
+    { id: 'demo-task-2', text: 'Check the print margins', done: false, priority: 'Normal' }
   ],
   thisWeekItems: [
-    { id: 'wk-1', day: 'WED', label: 'Federal Reserve FOMC Rate Decision (2:00 PM EST)' },
-    { id: 'wk-2', day: 'THU', label: 'Board Deck Submission Deadline & Dinner with Sam' },
-    { id: 'wk-3', day: 'FRI', label: 'Quarterly Print Proofing & Year-End Archive Backup' },
-    { id: 'wk-4', day: 'SUN', label: 'Weekly Long-Read & Puzzle Tear-Out Supplement' }
+    { id: 'demo-week-1', day: 'WED', label: 'Example editorial planning' },
+    { id: 'demo-week-2', day: 'FRI', label: 'Example print run' }
   ],
   weather: {
-    city: 'Baltimore, MD',
+    city: 'Riverton',
     temp: '41°F',
     high: '46°F',
     low: '29°F',
@@ -144,7 +138,7 @@ const INITIAL_EDITION = {
     ]
   },
   candlestickData: {
-    ticker: 'SPY',
+    ticker: 'DEMO',
     current: '598.42',
     delta: '+0.64%',
     timeframe: '10-Session Daily',
@@ -165,8 +159,8 @@ const INITIAL_EDITION = {
   inboxDispatches: [
     {
       id: 'inb-1',
-      newsletterName: 'Stratechery',
-      author: 'Ben Thompson',
+      newsletterName: 'Technology Dispatch',
+      author: 'Sample Technology Desk',
       receivedAt: 'Dec. 15, 2026 · 05:10 AM',
       headline: 'Inference Economics Shift From Training Clusters to Edge & Custom Silicon',
       sourceUrl: 'https://stratechery.com',
@@ -177,12 +171,12 @@ const INITIAL_EDITION = {
         'Hardware margins are adjusting alongside the shift: custom silicon carries lower gross percentage margins than merchant accelerators in some contracts, yet locks in multi-year rack footprints and optical networking attachments that deepen customer switching costs.',
         'Enterprise buyers are increasingly benchmarking total cost of ownership per million completed reasoning steps rather than raw peak floating-point throughput alone.'
       ],
-      editorsNote: 'Context: Three of the five tickers on your watchlist (NVDA, MSFT, SPY) report data-center capex guidance next month.'
+      editorsNote: 'Illustrative commentary for the sample edition.'
     },
     {
       id: 'inb-2',
-      newsletterName: 'Money Stuff',
-      author: 'Matt Levine',
+      newsletterName: 'Markets Dispatch',
+      author: 'Sample Finance Desk',
       receivedAt: 'Dec. 15, 2026 · 04:45 AM',
       headline: 'Private Credit Funds Discover the Joys of Marking to Model',
       sourceUrl: 'https://bloomberg.com',
@@ -196,8 +190,8 @@ const INITIAL_EDITION = {
     },
     {
       id: 'inb-3',
-      newsletterName: 'SemiAnalysis',
-      author: 'Dylan Patel',
+      newsletterName: 'Hardware Dispatch',
+      author: 'Sample Research Desk',
       receivedAt: 'Dec. 15, 2026 · 04:15 AM',
       headline: 'CoWoS Packaging Allocation & High-Bandwidth Memory Lead Times',
       sourceUrl: 'https://semianalysis.com',
@@ -207,16 +201,16 @@ const INITIAL_EDITION = {
         'Next-generation memory stack transitions will demand tighter thermal tolerances on server sleds, rewarding systems integrators that validate power shelves early.',
         'Supply chain planners also note that optical transceiver availability is keeping pace with next-gen switch radix upgrades across major cloud regions.'
       ],
-      editorsNote: 'Tracks supply bottlenecks affecting semiconductor names on your watchlist.'
+      editorsNote: 'Illustrates a sample technology briefing.'
     }
   ],
   readingRoomFeature: {
     id: 'rr-feat',
     kicker: 'TECHNOLOGY & POLICY',
-    headline: 'Municipal Fiber Networks Expand Open-Access Backbones Across Mid-Atlantic Suburbs',
+    headline: 'Municipal Fiber Networks Expand Open-Access Backbones Across regional Suburbs',
     deck: 'City-backed dark fiber conduits invite competing broadband providers onto shared poles, lowering gigabit transit costs for households and small businesses.',
-    byline: 'By Hannah Okafor',
-    source: 'MIT Technology Review & Baltimore Banner',
+    byline: 'By Demo Features Desk',
+    source: 'Sample Technology Review & Riverton Gazette',
     sourceUrl: 'https://example.com/municipal-fiber-2026',
     publishedAt: 'Dec. 15, 2026 · 05:00 AM EST',
     imageUrl: 'https://images.unsplash.com/photo-1558494949-ef010cbdcc31?auto=format&fit=crop&w=900&q=80',
@@ -234,8 +228,8 @@ const INITIAL_EDITION = {
     id: 'rr-sec',
     kicker: 'ECONOMICS & MARKETS',
     headline: 'Short-Duration Treasury Bills Draw Steady Cash Ahead of Year-End',
-    byline: 'By Arthur Pendelton',
-    source: 'Financial Times',
+    byline: 'By Demo Markets Desk',
+    source: 'Sample Business Journal',
     paragraphs: [
       'Money market funds and corporate treasuries continued to roll maturing cash into four-week and eight-week Treasury bills this week, keeping front-end yields anchored near policy expectations.',
       'Strategists note that elevated cash buffers reflect year-end balance-sheet window dressing rather than a retreat from risk assets, with investment-grade credit spreads holding near multi-year tights.',
@@ -247,52 +241,52 @@ const INITIAL_EDITION = {
     {
       id: 'brf-1',
       isBrief: true,
-      headline: 'Port of Baltimore Grain & RoRo Tonnage',
-      source: 'Reuters Wire · Dec. 14, 2026',
+      headline: 'Port of Riverton Grain & RoRo Tonnage',
+      source: 'Sample Wire · Dec. 14, 2026',
       summary: 'November roll-on/roll-off machinery volume rose 6.2% year-over-year according to port authority tally, with agricultural bulk exports holding steady.'
     },
     {
       id: 'brf-2',
       isBrief: true,
       headline: 'PJM Capacity Auction Schedule',
-      source: 'Reuters Wire · Dec. 14, 2026',
+      source: 'Sample Wire · Dec. 14, 2026',
       summary: 'Grid operator confirmed spring planning parameters for upcoming reliability procurement window and seasonal demand-response rules.'
     },
     {
       id: 'brf-3',
       isBrief: true,
       headline: 'Regional Rail Freight Intermodal Carloads',
-      source: 'Financial Times Wire · Dec. 14, 2026',
+      source: 'Sample Business Journal Wire · Dec. 14, 2026',
       summary: 'East Coast intermodal container moves rose 4.8% in the latest weekly rail report as shippers shifted late-season freight.'
     },
     {
       id: 'brf-4',
       isBrief: true,
-      headline: 'Mid-Atlantic Natural Gas Storage Levels',
-      source: 'Reuters Wire · Dec. 14, 2026',
+      headline: 'regional Natural Gas Storage Levels',
+      source: 'Sample Wire · Dec. 14, 2026',
       summary: 'Regional underground storage remains above five-year seasonal norms ahead of peak mid-winter heating draws.'
     }
   ],
   localStories: [
     {
       id: 'loc-1',
-      kicker: 'BALTIMORE CIVIC DESK',
+      kicker: 'RIVERTON CIVIC DESK',
       headline: 'Harbor & Transit Corridor Upgrades Advance With State Capital Grants',
-      source: 'Baltimore Banner · Dec. 15, 2026',
-      summary: 'Regional transportation officials approved engineering design funds for bus-priority signal corridors and waterfront pedestrian walkways connecting downtown with East Baltimore medical and research campuses. Commuter advocates say dedicated transit lanes and clearer wayfinding signage will shave up to twelve minutes off peak cross-town trips while improving pedestrian crossings near busy intersections.'
+      source: 'Riverton Gazette · Dec. 15, 2026',
+      summary: 'Regional transportation officials approved engineering design funds for bus-priority signal corridors and waterfront pedestrian walkways connecting downtown with East Riverton medical and research campuses. Commuter advocates say dedicated transit lanes and clearer wayfinding signage will shave up to twelve minutes off peak cross-town trips while improving pedestrian crossings near busy intersections.'
     },
     {
       id: 'loc-2',
       kicker: 'CHESAPEAKE ENVIRONMENT',
       headline: 'Winter Oyster Reef Restoration Reaches 140 Acres in Patapsco & Severn',
-      source: 'Chesapeake Bay Dispatch · Dec. 15, 2026',
+      source: 'Riverton Bay Dispatch · Dec. 15, 2026',
       summary: 'Marine biologists and commercial watermen completed autumn shell-planting runs ahead of cold-water dormancy, expanding natural filtration habitat across key tributaries. Each mature reef acre filters millions of gallons of bay water daily while providing structured shelter for juvenile crabs, striped bass, and forage fish heading into winter.'
     }
   ],
   dearTimes: {
     salutation: 'Dear Times,',
     letter: 'Between back-to-back morning calls and constant phone notifications, I feel like I skim fifty headlines by 8:30 a.m. and retain none of them. How do you keep morning reading deliberate without falling behind on what actually matters?',
-    signature: '— OVER-NOTIFIED IN CHARLES VILLAGE',
+    signature: '— OVER-NOTIFIED IN RIVERTON',
     reply: 'Treat mornings like a press run rather than a ticker tape. Pick three enduring topics—one macro or market thread, one craft or industry dispatch, and one local item—and read them to completion before opening chat or email. Anything urgent will find you twice; anything worth remembering survives a full page.'
   },
   jumble: {
@@ -316,7 +310,7 @@ const INITIAL_EDITION = {
 
 const VERIFIED_CROSSWORD = {
   title: 'The Morning Mini',
-  author: 'By The Ryan Times Puzzles Desk',
+  author: 'By The Sample Times Puzzles Desk',
   grid: [
     ['P', 'R', 'E', 'S', 'S'],
     ['L', 'E', 'A', 'D', '#'],
@@ -388,7 +382,7 @@ function CandlestickChart({ data }) {
           y1={padY + plotH * 0.5}
           x2={width - padX}
           y2={padY + plotH * 0.5}
-          stroke="#D4D4D8"
+          stroke="var(--paper-rule, #d4d4d4)"
           strokeDasharray="2,2"
           strokeWidth="0.8"
         />
@@ -409,7 +403,7 @@ function CandlestickChart({ data }) {
                 y1={yHigh}
                 x2={cx}
                 y2={yLow}
-                stroke="#18181B"
+                stroke="var(--paper-ink, #181818)"
                 strokeWidth="1"
               />
               <rect
@@ -417,8 +411,8 @@ function CandlestickChart({ data }) {
                 y={topBody}
                 width={bodyW}
                 height={bodyHeight}
-                fill={isUp ? '#18181B' : '#FFFFFF'}
-                stroke="#18181B"
+                fill={isUp ? 'var(--paper-ink, #181818)' : 'var(--paper-face, #ffffff)'}
+                stroke="var(--paper-ink, #181818)"
                 strokeWidth="1"
               />
             </g>
@@ -516,11 +510,12 @@ function EditorialComicStrip() {
   );
 }
 
-export default function App() {
-  const [prefs, setPrefs] = useState(INITIAL_PREFERENCES);
-  const [edition, setEdition] = useState(INITIAL_EDITION);
-  const [studioOpen, setStudioOpen] = useState(true);
-  const [studioTab, setStudioTab] = useState('sources');
+export default function App({ initialPreferences = {}, initialEdition = null, onSaveProfile = null, onSaveEdition = null, accountPanel = null } = {}) {
+  const [prefs, setPrefs] = useState(() => ({ ...INITIAL_PREFERENCES, ...initialPreferences }));
+  const [edition, setEdition] = useState(() => ({ ...INITIAL_EDITION, ...initialEdition }));
+  const [savingAccount, setSavingAccount] = useState(false);
+  const [studioOpen, setStudioOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
+  const [studioTab, setStudioTab] = useState(accountPanel ? 'personalize' : 'sources');
   const [activePageTab, setActivePageTab] = useState('ALL');
   const [zoomLevel, setZoomLevel] = useState(0.75);
   const [gridOverview, setGridOverview] = useState(false);
@@ -537,15 +532,15 @@ export default function App() {
   const [regeneratingSection, setRegeneratingSection] = useState(null);
 
   const [emailPushConfig, setEmailPushConfig] = useState({
-    enabled: true,
+    enabled: false,
     scheduleDays: 'Weekdays (Mon–Fri)',
     deliveryTime: '06:30 AM',
     timezone: 'America/New_York (EST)',
-    recipientEmail: 'ryan@morningpress.local',
-    friendEmails: ['alex@example.com', 'sam@example.com'],
+    recipientEmail: '',
+    friendEmails: [],
     newRecipient: '',
     attachPdf: true,
-    lastDispatchedAt: 'Today · 06:30 AM EST'
+    lastDispatchedAt: 'No demo delivery'
   });
 
   const [customLeadForm, setCustomLeadForm] = useState({
@@ -606,7 +601,25 @@ export default function App() {
     };
   }, []);
 
-  const handlePrintPdf = () => {
+  const saveAccountChanges = async (kind) => {
+    setSavingAccount(true);
+    try {
+      if (kind === 'profile') {
+        await onSaveProfile(prefs);
+        showToast('Profile saved.');
+      } else {
+        await onSaveEdition(prefs.mastheadTitle.trim() || 'My Ledger', edition);
+        showToast('Edition saved.');
+      }
+    } catch {
+      showToast(kind === 'profile' ? 'Could not save the profile. Try again.' : 'Could not save the edition. Try again.');
+    } finally {
+      setSavingAccount(false);
+    }
+  };
+
+  const handlePrintPdf = async () => {
+    await document.fonts.ready;
     window.print();
   };
 
@@ -743,8 +756,8 @@ export default function App() {
     {
       id: 'gm-1',
       name: 'Axios AM',
-      author: 'Mike Allen',
-      email: 'mike@axios.com',
+      author: 'Sample Morning Desk',
+      email: 'sample-1@example.invalid',
       frequency: 'Daily · 06:00 AM',
       isPromo: false,
       enabled: true,
@@ -754,13 +767,13 @@ export default function App() {
         'Bipartisan negotiators on Capitol Hill circulated a streamlined transmission permitting draft late Monday aimed at shortening federal environmental reviews for high-voltage interregional power lines.',
         'Why it matters: Utilities warn that surging industrial and AI data-center power demand could outstrip regional reserve margins by 2028 unless cross-state bottlenecks are cleared.'
       ],
-      editorsNote: 'Pairs directly with your Page A1 lead report on Mid-Atlantic grid expansion.'
+      editorsNote: 'Pairs directly with your Page A1 lead report on regional grid expansion.'
     },
     {
       id: 'gm-2',
       name: 'PitchBook News',
       author: 'PitchBook Editorial',
-      email: 'news-noreply@news.pitchbook.com',
+      email: 'sample-2@example.invalid',
       frequency: 'Daily · 05:30 AM',
       isPromo: false,
       enabled: true,
@@ -770,13 +783,13 @@ export default function App() {
         'Middle-market direct lenders are demanding higher equity cushions and stricter cash-interest thresholds on enterprise software refinancing deals heading into the first quarter.',
         'Data from Q4 closings shows average leverage multiples compressing by half a turn as lenders scrutinize recurring revenue retention.'
       ],
-      editorsNote: 'Matches your saved watchlist focus on enterprise software and credit spreads.'
+      editorsNote: 'Illustrative commentary for the sample edition.'
     },
     {
       id: 'gm-3',
       name: 'CFO Dive',
       author: 'Industry Dive Desk',
-      email: 'newsletter@divenewsletter.com',
+      email: 'sample-3@example.invalid',
       frequency: 'Daily · 05:15 AM',
       isPromo: false,
       enabled: true,
@@ -792,7 +805,7 @@ export default function App() {
       id: 'gm-4',
       name: 'Benzinga: Ring The Bell',
       author: 'Benzinga Markets',
-      email: 'benzingaringthebell@mail.beehiiv.com',
+      email: 'sample-4@example.invalid',
       frequency: 'Pre-Market · 06:10 AM',
       isPromo: false,
       enabled: false,
@@ -802,13 +815,13 @@ export default function App() {
         'Chipmaking lithography and packaging suppliers paced early morning gains after Asian foundry export figures beat consensus estimates for November.',
         'Traders are watching 10-year Treasury yields ahead of Wednesday afternoon’s Federal Reserve policy statement.'
       ],
-      editorsNote: 'Relevant to NVDA and SPY on your Page A1 watchlist.'
+      editorsNote: 'Sample market commentary.'
     },
     {
       id: 'gm-5',
       name: 'CNBC Breaking News',
       author: 'CNBC Desk',
-      email: 'breakingnews@response.cnbc.com',
+      email: 'sample-5@example.invalid',
       frequency: 'Alerts',
       isPromo: false,
       enabled: false,
@@ -823,7 +836,7 @@ export default function App() {
       id: 'gm-6',
       name: 'CMC Spotlight',
       author: 'CoinMarketCap Research',
-      email: 'spotlight@newsletters.coinmarketcap.com',
+      email: 'sample-6@example.invalid',
       frequency: 'Daily',
       isPromo: false,
       enabled: false,
@@ -833,20 +846,20 @@ export default function App() {
         'Net inflows across U.S.-listed spot digital asset funds totaled $410 million on Monday, offsetting modest profit-taking in overseas derivatives venues.',
         'Custodians and prime brokers reported tighter spreads across institutional block desks as year-end asset allocation rebalances continue.'
       ],
-      editorsNote: 'Tracked alongside BTC on your Page A1 watchlist.'
+      editorsNote: 'Sample market commentary.'
     },
     {
       id: 'gm-8',
-      name: 'The Chesapeake Brief',
-      author: 'Claire Lindqvist',
-      email: 'brief@chesapeake.press',
+      name: 'The Riverton Brief',
+      author: 'Sample Local Desk',
+      email: 'sample-7@example.invalid',
       frequency: 'Daily · 05:20 AM',
       isPromo: false,
       enabled: false,
       receivedAt: 'Dec. 15, 2026 · 05:20 AM',
       headline: 'Regional Port Electrification & Harbor Rail Spur Updates',
       body: [
-        'Mid-Atlantic logistics planners released updated timelines for shore-power berth retrofits and intermodal rail sidings serving regional freight terminals.',
+        'regional logistics planners released updated timelines for shore-power berth retrofits and intermodal rail sidings serving regional freight terminals.',
         'Local manufacturing suppliers say shorter drayage loops will reduce winter delivery variance across highway corridors.'
       ],
       editorsNote: 'Connects to regional logistics coverage on Page A1 and Page A3.'
@@ -855,7 +868,7 @@ export default function App() {
       id: 'gm-9',
       name: 'Read The Joe',
       author: 'Joe Weisenthal',
-      email: 'joe@readthejoe.com',
+      email: 'sample-8@example.invalid',
       frequency: 'Daily · 05:40 AM',
       isPromo: false,
       enabled: false,
@@ -871,13 +884,13 @@ export default function App() {
       id: 'gm-7',
       name: 'Harbor Outfitters Weekly Sale',
       author: 'Promotions (Filtered)',
-      email: 'offers@harboroutfitters-promo.com',
+      email: 'sample-9@example.invalid',
       frequency: 'Retail Promo',
       isPromo: true,
       enabled: false,
       receivedAt: 'Dec. 14, 2026',
       headline: '25% Off Winter Flannel & Wool Coats This Weekend Only',
-      body: ['Retail promotional circular excluded automatically by Morning Press inbox filter.'],
+      body: ['Retail promotional circular excluded automatically by the inbox filter.'],
       editorsNote: null
     }
   ]);
@@ -885,7 +898,7 @@ export default function App() {
   const [customNewsSites, setCustomNewsSites] = useState([
     {
       id: 'site-1',
-      name: 'Financial Times',
+      name: 'Sample Business Journal',
       url: 'https://www.ft.com',
       feedUrl: 'https://www.ft.com/rss/home',
       section: 'A1_FRONT',
@@ -893,7 +906,7 @@ export default function App() {
     },
     {
       id: 'site-2',
-      name: 'The Economist',
+      name: 'Sample Economics Weekly',
       url: 'https://www.economist.com',
       feedUrl: 'https://www.economist.com/finance-and-economics/rss.xml',
       section: 'A3_READING',
@@ -901,7 +914,7 @@ export default function App() {
     },
     {
       id: 'site-3',
-      name: 'Baltimore Banner',
+      name: 'Riverton Gazette',
       url: 'https://www.thebaltimorebanner.com',
       feedUrl: 'https://www.thebaltimorebanner.com/arc/outboundfeeds/rss/',
       section: 'A3_LOCAL',
@@ -1012,7 +1025,7 @@ export default function App() {
             id: 'gm-scan-new',
             name: 'TabbFORUM Market Structure',
             author: 'TabbFORUM Editor',
-            email: 'editor@tabbforum.com',
+            email: 'sample-10@example.invalid',
             frequency: 'Daily · 05:55 AM',
             isPromo: false,
             enabled: true,
@@ -1054,8 +1067,8 @@ export default function App() {
 
     setTimeout(() => {
       const enabledSites = customNewsSites.filter((s) => s.enabled);
-      const primarySite = enabledSites[0]?.name || 'Reuters Wire';
-      const cityName = (prefs.location.split(',')[0] || 'Baltimore').trim();
+      const primarySite = enabledSites[0]?.name || 'Sample Wire';
+      const cityName = (prefs.location.split(',')[0] || 'Riverton').trim();
 
       setEdition((prev) => ({
         ...prev,
@@ -1166,7 +1179,7 @@ export default function App() {
             headline: 'Automated Rail Intermodal Terminals Cut Port Dwell Times to Two-Year Low',
             deck: 'New optical crane scheduling and electric drayage corridors ease container backlogs along East Coast harbors.',
             byline: 'By Clara Lindqvist and Devon Brooks',
-            source: 'Financial Times & Reuters Wire',
+            source: 'Sample Business Journal & Sample Wire',
             publishedAt: 'Dec. 15, 2026 · 06:05 AM EST',
             dateline: `${prefs.location.split(',')[0].toUpperCase()} —`,
             paragraphs: [
@@ -1309,7 +1322,7 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[#F3F4F6] text-[#111827] font-sans selection:bg-zinc-900 selection:text-white">
+    <div className="mp-studio min-h-screen font-sans selection:bg-zinc-900 selection:text-white">
       <style>{`
         @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;0,6..72,700;1,6..72,400;1,6..72,500&family=Playfair+Display:ital,wght@0,600;0,700;0,800;0,900;1,400;1,600;1,700&family=UnifrakturMaguntia&display=swap');
 
@@ -1356,10 +1369,14 @@ export default function App() {
           color: #111111;
         }
 
+        @media screen {
+          .broadsheet-page[hidden], .paper-running-head { display: none; }
+        }
+
         @media print {
           @page {
             size: letter portrait;
-            margin: 0.35in;
+            margin: 0;
           }
           body, html {
             background: #FFFFFF !important;
@@ -1374,35 +1391,39 @@ export default function App() {
           .print-only {
             display: block !important;
           }
-          .broadsheet-container {
+          .studio-layout, .broadsheet-container, .broadsheet-zoom-wrapper {
+            display: block !important;
+            min-height: 0 !important;
+            overflow: visible !important;
             padding: 0 !important;
             margin: 0 !important;
-            background: #FFFFFF !important;
-            display: block !important;
           }
           .broadsheet-zoom-wrapper {
-            transform: none !important;
-            width: 100% !important;
-            margin: 0 !important;
+            width: 8.5in !important;
+            zoom: 1 !important;
           }
-          .broadsheet-page {
-            width: 100% !important;
-            max-width: 100% !important;
-            min-height: 10.25in !important;
-            height: 10.25in !important;
-            margin: 0 !important;
-            padding: 0.1in 0.12in !important;
+          .broadsheet-page, .broadsheet-page[hidden] {
+            display: flex !important;
+            min-height: 10.99in;
             box-shadow: none !important;
-            border: none !important;
-            background: #FFFFFF !important;
-            page-break-after: always;
-            break-after: page;
-            overflow: hidden !important;
+            border-color: transparent;
           }
-          .broadsheet-page:last-child {
-            page-break-after: auto;
-            break-after: auto;
+          .broadsheet-page + .broadsheet-page {
+            break-before: page;
           }
+          .broadsheet-page header, .broadsheet-page figure, .broadsheet-page footer { break-inside: avoid; }
+          .broadsheet-page figure:has(.newspaper-photo[data-unavailable]) { display: none; }
+          .broadsheet-page .truncate { white-space: normal; overflow: visible; }
+          .broadsheet-page :is(.text-emerald-700, .text-red-600, .text-red-700, .text-emerald-800, .text-red-800) { color: #111; }
+          .paper-running-head { display: flex; justify-content: space-between; gap: 8px; border-bottom: 1px solid #111; padding-bottom: 2px; margin-bottom: 5px; font: bold 9px/1.3 Inter, Arial, sans-serif; text-transform: uppercase; letter-spacing: .1em; }
+          .paper-masthead { font-size: 76px; border-bottom: 5px double #111; padding-bottom: 4px; overflow-wrap: anywhere; }
+          .paper-front-story { grid-column: span 8 / span 8; }
+          .paper-front-rail { grid-column: span 4 / span 4; }
+          .paper-lead-headline { font-size: 28px; }
+          .paper-front-copy > div + div { border-left: 1px solid #a1a1aa; padding-left: 8px; }
+          .paper-inbox-stack { display: block; }
+          .paper-inbox-stack > article { border-right: 0; padding: 0 0 10px; }
+          .paper-inbox-stack > div > article { border-top: 1px solid #111; padding: 8px 0; }
           a {
             text-decoration: none !important;
             color: inherit !important;
@@ -1414,38 +1435,26 @@ export default function App() {
       `}</style>
 
       {/* --- MINIMALIST TOP NEWSROOM CONTROL BAR --- */}
-      <header className="no-print sticky top-0 z-30 bg-white/95 backdrop-blur border-b border-zinc-200 text-zinc-900">
-        <div className="px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
+      <header className="mp-toolbar no-print sticky top-0 z-30 border-b">
+        <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <button
               onClick={() => setStudioOpen((v) => !v)}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-xs font-medium transition ${
-                studioOpen
-                  ? 'bg-zinc-900 text-white border-zinc-900'
-                  : 'bg-white hover:bg-zinc-100 text-zinc-800 border-zinc-300'
-              }`}
-              title="Toggle Left Newsroom Panel"
+              type="button"
+              className="mp-icon-button"
+              aria-label={studioOpen ? 'Hide sidebar' : 'Show sidebar'}
+              title={studioOpen ? 'Hide sidebar' : 'Show sidebar'}
+              aria-expanded={studioOpen}
+              aria-controls="newsroom-sidebar"
             >
-              <Sliders className="w-3.5 h-3.5" />
-              <span>{studioOpen ? 'Hide Panel' : 'Newsroom Panel'}</span>
+              {studioOpen ? <PanelLeftClose size={18} aria-hidden="true" /> : <PanelLeftOpen size={18} aria-hidden="true" />}
             </button>
 
             <div className="h-4 w-px bg-zinc-200 hidden sm:block" />
 
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded bg-zinc-900 text-white flex items-center justify-center font-masthead text-lg font-bold">
-                M
-              </div>
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-headline font-bold text-sm tracking-tight text-zinc-900">
-                    Morning Press
-                  </span>
-                  <span className="text-[10px] font-mono-tabular uppercase px-1.5 py-0.5 rounded bg-zinc-100 text-zinc-600 border border-zinc-200 font-medium">
-                    {edition.isSampleData ? 'Sample Issue' : 'Personal Edition'}
-                  </span>
-                </div>
-              </div>
+            <div className="flex items-center gap-2.5">
+              <div className="mp-wordmark"><span aria-hidden="true">L</span> My Ledger</div>
+              {edition.isSampleData && <span className="text-[11px] text-zinc-600">Sample issue</span>}
             </div>
           </div>
 
@@ -1515,7 +1524,9 @@ export default function App() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <ThemeToggle />
+            {!accountPanel && <>
             <button
               onClick={handleGenerateTodaysIssue}
               disabled={isGeneratingIssue}
@@ -1538,13 +1549,16 @@ export default function App() {
               <span>Email Push</span>
             </button>
 
+            </>}
+
             <button
-              onClick={handleSaveArchive}
-              className="hidden md:flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-white hover:bg-zinc-100 text-zinc-700 border border-zinc-300 text-xs font-medium transition"
+              onClick={onSaveEdition ? () => saveAccountChanges('edition') : handleSaveArchive}
+              disabled={savingAccount}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-white hover:bg-zinc-100 text-zinc-700 border border-zinc-300 text-xs font-medium transition"
               title="Save this edition to your archive"
             >
               <Archive className="w-3.5 h-3.5 text-zinc-500" />
-              <span>Save</span>
+              <span>Save edition</span>
             </button>
 
             <button
@@ -1557,7 +1571,7 @@ export default function App() {
           </div>
         </div>
 
-        {degradedProviders.length > 0 && (
+        {!accountPanel && degradedProviders.length > 0 && (
           <div className="bg-amber-50 border-t border-amber-200 px-4 py-1.5 text-amber-900 text-xs flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0" />
@@ -1586,36 +1600,44 @@ export default function App() {
         </div>
       )}
 
-      <div className="flex min-h-[calc(100vh-53px)]">
+      <div className="studio-layout flex min-h-[calc(100vh-var(--studio-toolbar-height))] flex-col md:flex-row">
         {studioOpen && (
-          <aside className="no-print w-full sm:w-[370px] lg:w-[400px] shrink-0 bg-white border-r border-zinc-200 flex flex-col h-[calc(100vh-53px)] sticky top-[53px] z-20">
-            <div className="flex border-b border-zinc-200 bg-zinc-50 px-2 overflow-x-auto text-[11px] font-medium">
-              {[
-                { id: 'sources', label: 'Sources & Gmail' },
-                { id: 'delivery', label: 'Weekday Push' },
-                { id: 'personalize', label: 'Masthead' },
-                { id: 'editorial', label: 'Lead & Archive' },
-                { id: 'integrations', label: 'OAuth' },
-                { id: 'preflight', label: 'Preflight' }
-              ].map((t) => (
+          <aside id="newsroom-sidebar" aria-label="Newsroom sidebar" className="no-print studio-sidebar w-full shrink-0 md:w-[320px]">
+            <nav aria-label="Edition tools" className="studio-navigation">
+              {(accountPanel ? [
+                { id: 'personalize', label: 'Paper settings', icon: Settings },
+                { id: 'editorial', label: 'Front-page story', icon: Newspaper },
+                { id: 'sources', label: 'News & newsletters', icon: Mail },
+                { id: 'preflight', label: 'Print & PDF', icon: Printer }
+              ] : [
+                { id: 'sources', label: 'News & newsletters', icon: Mail },
+                { id: 'delivery', label: 'Delivery schedule', icon: Calendar },
+                { id: 'personalize', label: 'Paper settings', icon: Settings },
+                { id: 'editorial', label: 'Front-page story', icon: Newspaper },
+                { id: 'integrations', label: 'Connections', icon: Layers },
+                { id: 'preflight', label: 'Print & PDF', icon: Printer }
+              ]).map((t) => (
                 <button
                   key={t.id}
+                  type="button"
                   onClick={() => setStudioTab(t.id)}
-                  className={`px-2.5 py-2.5 border-b-2 whitespace-nowrap transition ${
-                    studioTab === t.id
-                      ? 'border-zinc-900 text-zinc-900 font-semibold'
-                      : 'border-transparent text-zinc-500 hover:text-zinc-900'
-                  }`}
+                  aria-pressed={studioTab === t.id}
+                  className="studio-tab"
                 >
-                  {t.label}
+                  <t.icon size={16} aria-hidden="true" />
+                  <span>{t.label}</span>
+                  {studioTab === t.id && <ChevronRight size={14} aria-hidden="true" />}
                 </button>
               ))}
-            </div>
+            </nav>
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-4 text-xs">
+            <div key={studioTab} className="studio-tab-content flex-1 space-y-4 text-sm">
+              {accountPanel && studioTab === 'sources' &&
+                <p className="text-xs text-zinc-600">Live feeds and Google sources are pending. This edition uses sample data.</p>}
+
               {studioTab === 'sources' && (
                 <div className="space-y-4">
-                  <div className="bg-zinc-50/70 p-3.5 rounded-lg border border-zinc-200 space-y-2.5">
+                  <div className="studio-section space-y-2.5">
                     <div className="flex items-center justify-between">
                       <div>
                         <h3 className="font-semibold text-xs text-zinc-900">
@@ -1700,7 +1722,7 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="bg-zinc-50/70 p-3.5 rounded-lg border border-zinc-200 space-y-2.5">
+                  <div className="studio-section space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <div className="flex items-center gap-1.5">
@@ -1791,7 +1813,7 @@ export default function App() {
 
               {studioTab === 'delivery' && (
                 <div className="space-y-4">
-                  <div className="bg-zinc-50/70 p-3.5 rounded-lg border border-zinc-200 space-y-2.5">
+                  <div className="studio-section space-y-2.5">
                     <div className="flex items-center justify-between">
                       <div>
                         <h3 className="font-semibold text-xs text-zinc-900">
@@ -1812,7 +1834,7 @@ export default function App() {
                     </button>
                   </div>
 
-                  <div className="bg-zinc-50/70 p-3.5 rounded-lg border border-zinc-200 space-y-3">
+                  <div className="studio-section space-y-3">
                     <div className="flex items-center justify-between gap-2">
                       <div>
                         <h3 className="font-semibold text-xs text-zinc-900">
@@ -1966,14 +1988,14 @@ export default function App() {
 
               {studioTab === 'personalize' && (
                 <div className="space-y-4">
-                  <div className="space-y-2.5 bg-zinc-50/70 p-3.5 rounded-lg border border-zinc-200">
+                  <div className="space-y-2.5 studio-section">
                     <h3 className="font-semibold text-xs text-zinc-900">
-                      Reader Identity &amp; Masthead
+                      Masthead
                     </h3>
                     <div className="space-y-2.5">
                       <div>
                         <label className="block text-[11px] font-medium text-zinc-600 mb-1">
-                          Newspaper Masthead Title
+                          Newspaper name
                         </label>
                         <input
                           type="text"
@@ -1987,7 +2009,7 @@ export default function App() {
                       <div className="grid grid-cols-2 gap-2">
                         <div>
                           <label className="block text-[11px] font-medium text-zinc-600 mb-1">
-                            Subscriber Name
+                            Reader name
                           </label>
                           <input
                             type="text"
@@ -2014,7 +2036,7 @@ export default function App() {
                       </div>
                       <div>
                         <label className="block text-[11px] font-medium text-zinc-600 mb-1">
-                          City &amp; Local Edition Desk
+                          Local edition city
                         </label>
                         <input
                           type="text"
@@ -2033,10 +2055,10 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="space-y-2.5 bg-zinc-50/70 p-3.5 rounded-lg border border-zinc-200">
+                  <div className="space-y-2.5 studio-section">
                     <div className="flex items-center justify-between">
                       <h3 className="font-semibold text-xs text-zinc-900">
-                        A1 Right-Rail Watchlist
+                        Market watchlist
                       </h3>
                       <span className="font-mono-tabular text-[10px] text-zinc-500">
                         {prefs.watchlist.length} tickers
@@ -2081,9 +2103,9 @@ export default function App() {
                     </div>
                   </div>
 
-                  <div className="space-y-2.5 bg-zinc-50/70 p-3.5 rounded-lg border border-zinc-200">
+                  <div className="space-y-2.5 studio-section">
                     <h3 className="font-semibold text-xs text-zinc-900">
-                      A1 Today Tasks
+                      Tasks for today
                     </h3>
                     <form onSubmit={handleAddTask} className="flex gap-2">
                       <input
@@ -2176,7 +2198,7 @@ export default function App() {
 
               {studioTab === 'editorial' && (
                 <div className="space-y-4">
-                  <div className="bg-zinc-50/70 border border-zinc-200 rounded-lg p-3.5 space-y-2">
+                  <div className="studio-section space-y-2">
                     <h3 className="font-semibold text-xs text-zinc-900">
                       Section Placement &amp; Regeneration
                     </h3>
@@ -2204,7 +2226,7 @@ export default function App() {
 
                   <form
                     onSubmit={handlePromoteCustomLead}
-                    className="bg-zinc-50/70 border border-zinc-200 rounded-lg p-3.5 space-y-2"
+                    className="studio-section space-y-2"
                   >
                     <h3 className="font-semibold text-xs text-zinc-900">
                       Paste Custom Page A1 Lead
@@ -2264,7 +2286,7 @@ export default function App() {
                     </button>
                   </form>
 
-                  <div className="bg-zinc-50/70 border border-zinc-200 rounded-lg p-3.5 space-y-2">
+                  {!accountPanel && <div className="studio-section space-y-2">
                     <h3 className="font-semibold text-xs text-zinc-900">
                       Archived Editions
                     </h3>
@@ -2291,13 +2313,13 @@ export default function App() {
                         </div>
                       ))}
                     </div>
-                  </div>
+                  </div>}
                 </div>
               )}
 
               {studioTab === 'billing' && (
                 <div className="space-y-3">
-                  <div className="bg-zinc-50/70 border border-zinc-200 rounded-lg p-3.5 space-y-3">
+                  <div className="studio-section space-y-3">
                     <div className="flex items-center justify-between">
                       <span className="font-mono-tabular text-[10px] uppercase px-2 py-0.5 rounded bg-zinc-200 text-zinc-800 font-semibold">
                         Stripe Test Mode
@@ -2307,7 +2329,7 @@ export default function App() {
                       </span>
                     </div>
                     <h3 className="font-semibold text-sm text-zinc-900">
-                      Morning Press Membership
+                      My Ledger Membership
                     </h3>
 
                     <div className="space-y-2">
@@ -2357,45 +2379,30 @@ export default function App() {
 
               {studioTab === 'preflight' && (
                 <div className="space-y-3">
-                  <div className="bg-zinc-50/70 border border-zinc-200 rounded-lg p-3.5 space-y-2.5">
-                    <h3 className="font-semibold text-xs text-zinc-900">
-                      4-Page US Letter Print Verification
-                    </h3>
-
-                    <ul className="space-y-1.5">
-                      {[
-                        'Exact 4-Page US Letter Pagination (8.5" × 11")',
-                        'Navigation & web links stripped in @media print',
-                        'Photographs rendered in print grayscale',
-                        'Thin wire items explicitly badged BRIEF',
-                        'Selectable text & tabular numerals preserved'
-                      ].map((label, idx) => (
-                        <li
-                          key={idx}
-                          className="flex items-start gap-2 text-[11px] text-zinc-700 bg-white p-2 rounded border border-zinc-200"
-                        >
-                          <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0 mt-0.5" />
-                          <span>{label}</span>
-                        </li>
-                      ))}
-                    </ul>
-
+                  <div className="studio-section space-y-2.5">
+                    <h3 className="font-semibold text-zinc-900">Print your edition</h3>
+                    <p className="text-xs text-zinc-600">Four US Letter pages. Choose a printer or save as PDF in the print dialog.</p>
                     <button
                       onClick={handlePrintPdf}
                       className="w-full mt-2 py-2 bg-zinc-900 hover:bg-zinc-800 text-white font-medium rounded-lg flex items-center justify-center gap-2"
                     >
                       <Printer className="w-4 h-4" />
-                      <span>Generate 4-Page PDF Now</span>
+                      <span>Print or save PDF</span>
                     </button>
                   </div>
                 </div>
               )}
             </div>
+            {onSaveProfile && studioTab === 'personalize' &&
+              <div className="studio-actions">
+                <button type="button" className="mp-button" disabled={savingAccount} onClick={() => saveAccountChanges('profile')}>{savingAccount ? 'Saving…' : 'Save profile'}</button>
+              </div>}
+            {accountPanel}
           </aside>
         )}
 
         {/* --- ZOOMABLE FOUR-PAGE US LETTER BROADSHEET CANVAS --- */}
-        <main className="broadsheet-container flex-1 overflow-auto p-6">
+        <main className="broadsheet-container min-w-0 flex-1 overflow-auto p-3 sm:p-6">
           <div
             className={`broadsheet-zoom-wrapper mx-auto transition-all duration-150 ${
               gridOverview
@@ -2407,8 +2414,7 @@ export default function App() {
             }}
           >
             {/* PAGE A1 — FRONT PAGE */}
-            {(activePageTab === 'ALL' || activePageTab === 'A1') && (
-              <section className="broadsheet-page flex flex-col justify-between" aria-label="Page A1 Front Page">
+            <section hidden={activePageTab !== 'ALL' && activePageTab !== 'A1'} className="broadsheet-page flex flex-col justify-between" aria-label="Page A1 Front Page">
                 <div>
                   <header className="text-center border-b-2 border-[#111111] pb-1">
                     <div className="flex items-center justify-between text-[8.5px] font-mono-tabular uppercase tracking-widest text-zinc-600">
@@ -2416,7 +2422,7 @@ export default function App() {
                       <span>PERSONAL PRINT EDITION · {prefs.readerName.toUpperCase()}</span>
                       <span>PRICE: ONE CUP OF COFFEE</span>
                     </div>
-                    <h1 className="font-masthead text-[50px] sm:text-[58px] leading-[0.92] tracking-tight text-[#111111] my-0.5">
+                    <h1 className="paper-masthead font-masthead text-[50px] sm:text-[58px] print:text-[58px] leading-[0.92] tracking-tight text-[#111111] my-0.5">
                       {prefs.mastheadTitle}
                     </h1>
                     <div className="border-t border-b border-[#111111] py-0.5 mt-1 flex items-center justify-between text-[9px] font-mono-tabular font-semibold tracking-wider text-[#111111]">
@@ -2427,7 +2433,7 @@ export default function App() {
                   </header>
 
                   <div className="grid grid-cols-12 gap-2.5 pt-1.5">
-                    <div className="col-span-12 md:col-span-9 md:border-r md:border-zinc-300 md:pr-2.5 flex flex-col justify-between">
+                    <div className="paper-front-story col-span-12 md:col-span-9 print:col-span-9 md:border-r print:border-r md:border-zinc-300 print:border-zinc-300 md:pr-2.5 print:pr-2.5 flex flex-col justify-between">
                       <article>
                         <div className="flex items-center justify-between mb-0.5">
                           <span className="font-mono-tabular text-[8.5px] font-bold uppercase tracking-widest text-zinc-700">
@@ -2437,7 +2443,7 @@ export default function App() {
                             {edition.leadStory.source} · {edition.leadStory.publishedAt}
                           </span>
                         </div>
-                        <h2 className="font-headline font-black text-[22px] leading-[1.09] tracking-tight text-[#111111] mb-0.5">
+                        <h2 className="paper-lead-headline font-headline font-black text-[22px] leading-[1.09] tracking-tight text-[#111111] mb-0.5">
                           {edition.leadStory.headline}
                         </h2>
                         <p className="font-editorial italic text-[11.5px] leading-[1.26] text-zinc-700 mb-1">
@@ -2448,6 +2454,8 @@ export default function App() {
                           <img
                             src={edition.leadStory.imageUrl}
                             alt={edition.leadStory.headline}
+                            onError={(event) => event.currentTarget.setAttribute("data-unavailable", "")}
+                            onLoad={(event) => event.currentTarget.removeAttribute("data-unavailable")}
                             className="w-full h-[202px] object-cover newspaper-photo block"
                           />
                           <figcaption className="text-[8px] font-editorial italic text-zinc-600 leading-tight pt-0.5 px-0.5">
@@ -2463,7 +2471,7 @@ export default function App() {
                           </span>
                         </div>
 
-                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 font-editorial text-[10.4px] leading-[1.34] text-justify text-[#111111]">
+                        <div className="paper-front-copy grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-2.5 font-editorial text-[10.4px] leading-[1.34] text-justify text-[#111111]">
                           <div className="space-y-1">
                             <p className="drop-cap">
                               <strong className="font-mono-tabular text-[9px] tracking-wide">
@@ -2482,8 +2490,8 @@ export default function App() {
                         </div>
                       </article>
 
-                      <div className="mt-2 pt-1 border-t-2 border-[#111111] grid grid-cols-1 sm:grid-cols-2 gap-2">
-                        <div className="sm:border-r sm:border-zinc-300 sm:pr-2">
+                      <div className="mt-2 pt-1 border-t-2 border-[#111111] grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-2">
+                        <div className="sm:border-r print:border-r sm:border-zinc-300 print:border-zinc-300 sm:pr-2 print:pr-2">
                           <div className="flex items-center justify-between border-b border-zinc-800 pb-0.5 mb-1">
                             <span className="font-headline font-bold text-[10.5px] uppercase tracking-wider">
                               Today&apos;s Agenda &amp; Tasks
@@ -2563,7 +2571,7 @@ export default function App() {
                       </div>
                     </div>
 
-                    <aside className="col-span-12 md:col-span-3 flex flex-col justify-between space-y-1.5">
+                    <aside className="paper-front-rail col-span-12 md:col-span-3 print:col-span-3 flex flex-col justify-between space-y-1.5">
                       <div className="border border-zinc-800 p-1.5 bg-white">
                         <div className="flex items-center justify-between border-b border-zinc-400 pb-0.5 mb-1">
                           <span className="font-mono-tabular font-bold text-[8.5px] uppercase tracking-wider">
@@ -2636,7 +2644,7 @@ export default function App() {
                           </table>
                         </div>
                         <div className="border-t border-dotted border-zinc-300 pt-1 mt-1 text-[8px] font-editorial italic text-zinc-600 leading-tight">
-                          Treasury &amp; equity quotes verified at market pre-open snapshot.
+                          Illustrative market data.
                         </div>
                       </div>
                     </aside>
@@ -2648,13 +2656,12 @@ export default function App() {
                   <span>INSIDE: A2 THE INBOX · A3 READING ROOM · A4 DIVERSIONS</span>
                   <span className="font-bold text-zinc-900">PAGE A1</span>
                 </footer>
-              </section>
-            )}
+            </section>
 
             {/* PAGE A2 — THE INBOX */}
-            {(activePageTab === 'ALL' || activePageTab === 'A2') && (
-              <section className="broadsheet-page flex flex-col justify-between" aria-label="Page A2 The Inbox">
+            <section hidden={activePageTab !== 'ALL' && activePageTab !== 'A2'} className="broadsheet-page flex flex-col justify-between" aria-label="Page A2 The Inbox">
                 <div>
+                  <div className="paper-running-head"><span>{prefs.mastheadTitle}</span><span>{edition.dateFormatted}</span><span>A2</span></div>
                   <header className="border-b-2 border-[#111111] pb-1 mb-2 flex items-baseline justify-between">
                     <div className="flex items-baseline gap-2">
                       <span className="font-headline font-black text-lg tracking-tight">A2</span>
@@ -2701,6 +2708,8 @@ export default function App() {
                                     'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=900&q=80'
                                   }
                                   alt={leadNl.headline}
+                                  onError={(event) => event.currentTarget.setAttribute("data-unavailable", "")}
+                                  onLoad={(event) => event.currentTarget.removeAttribute("data-unavailable")}
                                   className="w-full h-[215px] object-cover newspaper-photo block"
                                 />
                                 <figcaption className="text-[8.5px] font-editorial italic text-zinc-600 pt-0.5">
@@ -2709,7 +2718,7 @@ export default function App() {
                                 </figcaption>
                               </figure>
 
-                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-editorial text-[11px] leading-[1.44] text-justify text-[#111111]">
+                              <div className="grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-3 font-editorial text-[11px] leading-[1.44] text-justify text-[#111111]">
                                 <div className="space-y-2">
                                   <p className="drop-cap">{leadNl.body[0]}</p>
                                   <p>
@@ -2718,14 +2727,14 @@ export default function App() {
                                     leverage continue to shape institutional decision-making across quarters.
                                   </p>
                                 </div>
-                                <div className="space-y-2 sm:border-l sm:border-zinc-300 sm:pl-3">
+                                <div className="space-y-2 sm:border-l print:border-l sm:border-zinc-300 print:border-zinc-300 sm:pl-3 print:pl-3">
                                   {leadNl.body[1] && <p>{leadNl.body[1]}</p>}
                                   <p>
                                     Rather than chasing intraday noise, long-horizon desks evaluate whether new
                                     technological or balance-sheet trends expand durable cash flow and pricing power.
                                   </p>
                                 </div>
-                                <div className="space-y-2 sm:border-l sm:border-zinc-300 sm:pl-3">
+                                <div className="space-y-2 sm:border-l print:border-l sm:border-zinc-300 print:border-zinc-300 sm:pl-3 print:pl-3">
                                   {leadNl.body[2] && <p>{leadNl.body[2]}</p>}
                                   <p>
                                     Check additional newsletters in the left panel under <strong>Sources &amp; Gmail</strong>{' '}
@@ -2768,7 +2777,7 @@ export default function App() {
                             </div>
 
                             <div className="grid grid-cols-12 gap-3 items-start">
-                              <div className="col-span-12 sm:col-span-5">
+                              <div className="col-span-12 sm:col-span-5 print:col-span-5">
                                 <figure className="border border-zinc-300 bg-zinc-50 p-1">
                                   <img
                                     src={
@@ -2776,6 +2785,8 @@ export default function App() {
                                       'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=800&q=80'
                                     }
                                     alt={leadNl.headline}
+                                    onError={(event) => event.currentTarget.setAttribute("data-unavailable", "")}
+                                    onLoad={(event) => event.currentTarget.removeAttribute("data-unavailable")}
                                     className="w-full h-[168px] object-cover newspaper-photo block"
                                   />
                                   <figcaption className="text-[8px] font-editorial italic text-zinc-600 pt-0.5">
@@ -2785,12 +2796,12 @@ export default function App() {
                                 </figure>
                               </div>
 
-                              <div className="col-span-12 sm:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-2.5 font-editorial text-[10.8px] leading-[1.42] text-justify text-[#111111]">
+                              <div className="col-span-12 sm:col-span-7 print:col-span-7 grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-2.5 font-editorial text-[10.8px] leading-[1.42] text-justify text-[#111111]">
                                 <div className="space-y-1.5">
                                   <p className="drop-cap">{leadNl.body[0]}</p>
                                   {leadNl.body[2] && <p>{leadNl.body[2]}</p>}
                                 </div>
-                                <div className="space-y-1.5 sm:border-l sm:border-zinc-300 sm:pl-2.5">
+                                <div className="space-y-1.5 sm:border-l print:border-l sm:border-zinc-300 print:border-zinc-300 sm:pl-2.5 print:pl-2.5">
                                   {leadNl.body[1] && <p>{leadNl.body[1]}</p>}
                                   <p>
                                     Analysts tracking this dispatch note that capital discipline and clear
@@ -2825,18 +2836,18 @@ export default function App() {
                                 By {secondNl.author} · Selected Gmail Subscription
                               </div>
 
-                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-editorial text-[10.8px] leading-[1.42] text-justify text-[#111111]">
+                              <div className="grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-3 font-editorial text-[10.8px] leading-[1.42] text-justify text-[#111111]">
                                 <div className="space-y-1.5">
                                   <p className="drop-cap">{secondNl.body[0]}</p>
                                 </div>
-                                <div className="space-y-1.5 sm:border-l sm:border-zinc-300 sm:pl-3">
+                                <div className="space-y-1.5 sm:border-l print:border-l sm:border-zinc-300 print:border-zinc-300 sm:pl-3 print:pl-3">
                                   {secondNl.body[1] && <p>{secondNl.body[1]}</p>}
                                   <p>
                                     Institutional readers emphasize comparing headline yield or growth figures
                                     against underlying cash conversion and covenant terms.
                                   </p>
                                 </div>
-                                <div className="space-y-1.5 sm:border-l sm:border-zinc-300 sm:pl-3">
+                                <div className="space-y-1.5 sm:border-l print:border-l sm:border-zinc-300 print:border-zinc-300 sm:pl-3 print:pl-3">
                                   <p>
                                     Together with the lead dispatch above, these two notes frame the central
                                     balance-sheet and allocation questions on today&apos;s desk.
@@ -2858,11 +2869,11 @@ export default function App() {
                       );
                     }
 
-                    // 3 NEWSLETTERS: Classic broadsheet lead + stacked right column filling full page height
+                    // Three newsletters use a lead and a sidebar on screen, and stacked stories in print.
                     if (count === 3) {
                       return (
-                        <div className="grid grid-cols-12 gap-3 flex-1">
-                          <article className="col-span-12 md:col-span-7 md:border-r md:border-zinc-300 md:pr-3 flex flex-col justify-between">
+                        <div className="paper-inbox-stack grid grid-cols-12 gap-3 flex-1">
+                          <article className="col-span-12 md:col-span-7 print:col-span-7 md:border-r print:border-r md:border-zinc-300 print:border-zinc-300 md:pr-3 print:pr-3 flex flex-col justify-between">
                             <div>
                               <div className="flex items-center justify-between font-mono-tabular text-[8px] uppercase tracking-wider text-zinc-600 mb-0.5">
                                 <span className="font-bold text-zinc-900">
@@ -2884,6 +2895,8 @@ export default function App() {
                                     'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=700&q=80'
                                   }
                                   alt={leadNl.headline}
+                                  onError={(event) => event.currentTarget.setAttribute("data-unavailable", "")}
+                                  onLoad={(event) => event.currentTarget.removeAttribute("data-unavailable")}
                                   className="w-full h-[165px] object-cover newspaper-photo block"
                                 />
                                 <figcaption className="text-[8px] font-editorial italic text-zinc-600 pt-0.5">
@@ -2892,12 +2905,12 @@ export default function App() {
                                 </figcaption>
                               </figure>
 
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 font-editorial text-[10.8px] leading-[1.42] text-justify text-[#111111]">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-2.5 font-editorial text-[10.8px] leading-[1.42] text-justify text-[#111111]">
                                 <div className="space-y-1.5">
                                   <p className="drop-cap">{leadNl.body[0]}</p>
                                   {leadNl.body[2] && <p>{leadNl.body[2]}</p>}
                                 </div>
-                                <div className="space-y-1.5 sm:border-l sm:border-zinc-300 sm:pl-2.5">
+                                <div className="space-y-1.5 sm:border-l print:border-l sm:border-zinc-300 print:border-zinc-300 sm:pl-2.5 print:pl-2.5">
                                   {leadNl.body[1] && <p>{leadNl.body[1]}</p>}
                                   <p>
                                     Morning desks note that sustained hardware and infrastructure investments are
@@ -2917,7 +2930,7 @@ export default function App() {
                             )}
                           </article>
 
-                          <div className="col-span-12 md:col-span-5 flex flex-col justify-between divide-y divide-zinc-300">
+                          <div className="col-span-12 md:col-span-5 print:col-span-5 flex flex-col justify-between divide-y divide-zinc-300">
                             {remaining.map((nl, idx) => (
                               <article
                                 key={nl.id}
@@ -2964,7 +2977,7 @@ export default function App() {
                     return (
                       <div className="flex-1 flex flex-col justify-between">
                         <div className="grid grid-cols-12 gap-3 pb-2.5 border-b-2 border-[#111111]">
-                          <article className="col-span-12 md:col-span-7 md:border-r md:border-zinc-300 md:pr-3 flex flex-col justify-between">
+                          <article className="col-span-12 md:col-span-7 print:col-span-7 md:border-r print:border-r md:border-zinc-300 print:border-zinc-300 md:pr-3 print:pr-3 flex flex-col justify-between">
                             <div>
                               <div className="flex items-center justify-between font-mono-tabular text-[8px] uppercase tracking-wider text-zinc-600 mb-0.5">
                                 <span className="font-bold text-zinc-900">
@@ -2986,11 +2999,13 @@ export default function App() {
                                     'https://images.unsplash.com/photo-1518770660439-4636190af475?auto=format&fit=crop&w=700&q=80'
                                   }
                                   alt={leadNl.headline}
+                                  onError={(event) => event.currentTarget.setAttribute("data-unavailable", "")}
+                                  onLoad={(event) => event.currentTarget.removeAttribute("data-unavailable")}
                                   className="w-full h-[112px] object-cover newspaper-photo block"
                                 />
                               </figure>
 
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 font-editorial text-[10.4px] leading-[1.38] text-justify text-[#111111]">
+                              <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-2.5 font-editorial text-[10.4px] leading-[1.38] text-justify text-[#111111]">
                                 <p className="drop-cap">{leadNl.body[0]}</p>
                                 <p>{leadNl.body[1] || leadNl.body[2]}</p>
                               </div>
@@ -3006,7 +3021,7 @@ export default function App() {
                             )}
                           </article>
 
-                          <div className="col-span-12 md:col-span-5 flex flex-col justify-between divide-y divide-zinc-300">
+                          <div className="col-span-12 md:col-span-5 print:col-span-5 flex flex-col justify-between divide-y divide-zinc-300">
                             {sideTwo.map((nl, idx) => (
                               <article
                                 key={nl.id}
@@ -3046,13 +3061,13 @@ export default function App() {
                                 By {fourthNl.author} · Selected Gmail Subscription
                               </div>
 
-                              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 font-editorial text-[10.5px] leading-[1.4] text-justify text-zinc-900">
+                              <div className="grid grid-cols-1 sm:grid-cols-3 print:grid-cols-3 gap-3 font-editorial text-[10.5px] leading-[1.4] text-justify text-zinc-900">
                                 <p className="drop-cap">{fourthNl.body[0]}</p>
-                                <p className="sm:border-l sm:border-zinc-300 sm:pl-2.5">
+                                <p className="sm:border-l print:border-l sm:border-zinc-300 print:border-zinc-300 sm:pl-2.5 print:pl-2.5">
                                   {fourthNl.body[1] ||
                                     'Desks tracking this briefing note that capital discipline and balance-sheet resilience remain central to near-term positioning.'}
                                 </p>
-                                <p className="sm:border-l sm:border-zinc-300 sm:pl-2.5">
+                                <p className="sm:border-l print:border-l sm:border-zinc-300 print:border-zinc-300 sm:pl-2.5 print:pl-2.5">
                                   {fourthNl.body[2] ||
                                     'Readers reviewing morning correspondence use this fourth dispatch to round out cross-sector market and policy context.'}
                                 </p>
@@ -3113,7 +3128,7 @@ export default function App() {
                                     <h5 className="font-headline font-bold text-[13.5px] leading-snug text-zinc-900 mb-1">
                                       {extra.headline}
                                     </h5>
-                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 font-editorial text-[10.4px] leading-[1.38] text-zinc-900 text-justify">
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-3 font-editorial text-[10.4px] leading-[1.38] text-zinc-900 text-justify">
                                       <div className="space-y-1">
                                         {extra.body[0] && <p>{extra.body[0]}</p>}
                                         <p>
@@ -3148,12 +3163,12 @@ export default function App() {
                             <div
                               className={`grid grid-cols-1 ${
                                 colCount === 4
-                                  ? 'sm:grid-cols-2 lg:grid-cols-4'
+                                  ? 'sm:grid-cols-2 print:grid-cols-2 lg:grid-cols-4'
                                   : colCount === 3
-                                  ? 'sm:grid-cols-3'
+                                  ? 'sm:grid-cols-3 print:grid-cols-3'
                                   : colCount === 2
-                                  ? 'sm:grid-cols-2'
-                                  : 'sm:grid-cols-1'
+                                  ? 'sm:grid-cols-2 print:grid-cols-2'
+                                  : 'sm:grid-cols-1 print:grid-cols-1'
                               } gap-3`}
                             >
                               {extraInboxItems.map((extra, idx) => (
@@ -3161,7 +3176,7 @@ export default function App() {
                                   key={extra.id}
                                   className={`flex flex-col justify-between ${
                                     idx < extraInboxItems.length - 1
-                                      ? 'sm:border-r sm:border-zinc-300 sm:pr-2.5'
+                                      ? 'sm:border-r print:border-r sm:border-zinc-300 print:border-zinc-300 sm:pr-2.5 print:pr-2.5'
                                       : ''
                                   }`}
                                 >
@@ -3220,13 +3235,12 @@ export default function App() {
                   <span>ATTRIBUTED SUBSCRIBER CORRESPONDENCE</span>
                   <span className="font-bold text-zinc-900">PAGE A2</span>
                 </footer>
-              </section>
-            )}
+            </section>
 
             {/* PAGE A3 — READING ROOM & LOCAL METRO DESK */}
-            {(activePageTab === 'ALL' || activePageTab === 'A3') && (
-              <section className="broadsheet-page flex flex-col justify-between" aria-label="Page A3 Reading Room">
+            <section hidden={activePageTab !== 'ALL' && activePageTab !== 'A3'} className="broadsheet-page flex flex-col justify-between" aria-label="Page A3 Reading Room">
                 <div>
+                  <div className="paper-running-head"><span>{prefs.mastheadTitle}</span><span>{edition.dateFormatted}</span><span>A3</span></div>
                   <header className="border-b-2 border-[#111111] pb-1 mb-2 flex items-baseline justify-between">
                     <div className="flex items-baseline gap-2">
                       <span className="font-headline font-black text-lg tracking-tight">A3</span>
@@ -3240,7 +3254,7 @@ export default function App() {
                   </header>
 
                   <div className="grid grid-cols-12 gap-3 pb-2.5 border-b-2 border-[#111111]">
-                    <article className="col-span-12 md:col-span-8 md:border-r md:border-zinc-300 md:pr-3">
+                    <article className="col-span-12 md:col-span-8 print:col-span-8 md:border-r print:border-r md:border-zinc-300 print:border-zinc-300 md:pr-3 print:pr-3">
                       <div className="flex items-center justify-between font-mono-tabular text-[8px] uppercase tracking-wider text-zinc-600 mb-0.5">
                         <span className="font-bold text-zinc-900">
                           {edition.readingRoomFeature.kicker}
@@ -3258,6 +3272,8 @@ export default function App() {
                         <img
                           src={edition.readingRoomFeature.imageUrl}
                           alt={edition.readingRoomFeature.headline}
+                          onError={(event) => event.currentTarget.setAttribute("data-unavailable", "")}
+                          onLoad={(event) => event.currentTarget.removeAttribute("data-unavailable")}
                           className="w-full h-[136px] object-cover newspaper-photo block"
                         />
                         <figcaption className="text-[8px] font-editorial italic text-zinc-600 pt-0.5">
@@ -3269,7 +3285,7 @@ export default function App() {
                         {edition.readingRoomFeature.byline} · {edition.readingRoomFeature.source}
                       </div>
 
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 font-editorial text-[10.5px] leading-[1.38] text-justify text-[#111111]">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-2.5 font-editorial text-[10.5px] leading-[1.38] text-justify text-[#111111]">
                         <div className="space-y-1.5">
                           <p className="drop-cap">{edition.readingRoomFeature.paragraphs[0]}</p>
                           {edition.readingRoomFeature.paragraphs[2] && (
@@ -3293,7 +3309,7 @@ export default function App() {
                       </div>
                     </article>
 
-                    <div className="col-span-12 md:col-span-4 flex flex-col justify-between space-y-2">
+                    <div className="col-span-12 md:col-span-4 print:col-span-4 flex flex-col justify-between space-y-2">
                       <article>
                         <div className="font-mono-tabular text-[8.5px] font-bold uppercase tracking-widest text-zinc-700 mb-0.5">
                           {edition.readingRoomSecondary.kicker}
@@ -3351,11 +3367,11 @@ export default function App() {
                       </button>
                     </div>
 
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 print:grid-cols-2 gap-3">
                       {edition.localStories.map((loc, idx) => (
                         <article
                           key={loc.id}
-                          className={idx === 0 ? 'sm:border-r sm:border-zinc-300 sm:pr-3' : ''}
+                          className={idx === 0 ? 'sm:border-r print:border-r sm:border-zinc-300 print:border-zinc-300 sm:pr-3 print:pr-3' : ''}
                         >
                           <div className="font-mono-tabular text-[8px] font-bold uppercase tracking-widest text-zinc-600">
                             {loc.kicker}
@@ -3380,13 +3396,12 @@ export default function App() {
                   <span>CURATED REPORTING &amp; METRO DISPATCHES</span>
                   <span className="font-bold text-zinc-900">PAGE A3</span>
                 </footer>
-              </section>
-            )}
+            </section>
 
             {/* PAGE A4 — PUZZLES, ADVICE, COMIC & ALMANAC */}
-            {(activePageTab === 'ALL' || activePageTab === 'A4') && (
-              <section className="broadsheet-page flex flex-col justify-between" aria-label="Page A4 Puzzles and Almanac">
+            <section hidden={activePageTab !== 'ALL' && activePageTab !== 'A4'} className="broadsheet-page flex flex-col justify-between" aria-label="Page A4 Puzzles and Almanac">
                 <div>
+                  <div className="paper-running-head"><span>{prefs.mastheadTitle}</span><span>{edition.dateFormatted}</span><span>A4</span></div>
                   <header className="border-b-2 border-[#111111] pb-1 mb-2 flex items-baseline justify-between">
                     <div className="flex items-baseline gap-2">
                       <span className="font-headline font-black text-lg tracking-tight">A4</span>
@@ -3404,7 +3419,7 @@ export default function App() {
                   </div>
 
                   <div className="grid grid-cols-12 gap-3 pb-2 border-b-2 border-stone-800">
-                    <div className="col-span-12 md:col-span-7 md:border-r md:border-stone-300 md:pr-3">
+                    <div className="col-span-12 md:col-span-7 print:col-span-7 md:border-r print:border-r md:border-stone-300 print:border-stone-300 md:pr-3 print:pr-3">
                       <div className="flex items-center justify-between border-b border-stone-800 pb-0.5 mb-1.5">
                         <div>
                           <h3 className="font-headline font-bold text-xs uppercase tracking-wider">
@@ -3514,7 +3529,7 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="col-span-12 md:col-span-5 flex flex-col justify-between">
+                    <div className="col-span-12 md:col-span-5 print:col-span-5 flex flex-col justify-between">
                       <div>
                         <div className="border-b border-stone-800 pb-0.5 mb-1 flex items-center justify-between">
                           <h3 className="font-headline font-bold text-xs uppercase tracking-wider">
@@ -3544,7 +3559,7 @@ export default function App() {
                   </div>
 
                   <div className="mt-2 grid grid-cols-12 gap-3">
-                    <div className="col-span-12 md:col-span-6 md:border-r md:border-stone-300 md:pr-3">
+                    <div className="col-span-12 md:col-span-6 print:col-span-6 md:border-r print:border-r md:border-stone-300 print:border-stone-300 md:pr-3 print:pr-3">
                       <div className="flex items-center justify-between border-b border-stone-800 pb-0.5 mb-1.5">
                         <h3 className="font-headline font-bold text-xs uppercase tracking-wider">
                           Morning Word Jumble
@@ -3583,7 +3598,7 @@ export default function App() {
                         ))}
                       </div>
 
-                      <div className="border border-stone-400 bg-[#F3EFE6] p-1.5 text-[9.5px]">
+                      <div className="border border-stone-400 bg-zinc-50 p-1.5 text-[9.5px]">
                         <div className="font-editorial font-semibold text-stone-900">
                           Riddle: {edition.jumble.cartoonCaption}
                         </div>
@@ -3596,7 +3611,7 @@ export default function App() {
                       </div>
                     </div>
 
-                    <div className="col-span-12 md:col-span-6 flex flex-col justify-between space-y-2">
+                    <div className="col-span-12 md:col-span-6 print:col-span-6 flex flex-col justify-between space-y-2">
                       <div>
                         <div className="flex items-center justify-between border-b border-stone-800 pb-0.5 mb-1">
                           <h3 className="font-headline font-bold text-xs uppercase tracking-wider">
@@ -3631,7 +3646,7 @@ export default function App() {
                         </table>
                       </div>
 
-                      <div className="border border-stone-400 p-1.5 bg-[#F4F1E8]/80 text-[9px]">
+                      <div className="border border-stone-400 p-1.5 bg-zinc-50 text-[9px]">
                         <div className="font-mono-tabular font-bold uppercase text-[8px] tracking-wider border-b border-stone-400 pb-0.5 mb-1">
                           Almanac &amp; Reader Notices
                         </div>
@@ -3643,7 +3658,7 @@ export default function App() {
                             <strong>Print Edition Notice:</strong> Next scheduled press run at {prefs.morningDeliveryTime} ({prefs.timezone.split(' ')[0]}).
                           </div>
                           <div className="col-span-2 border-t border-dotted border-stone-400 pt-1 text-[8.5px] text-stone-700">
-                            <strong>Editorial Note:</strong> All market figures and wire briefs carry timestamps; unverified rumors are excluded from print.
+                            <strong>Editorial Note:</strong> Market figures in this sample are illustrative.
                           </div>
                         </div>
                       </div>
@@ -3656,8 +3671,7 @@ export default function App() {
                   <span>END OF FOUR-PAGE EDITION</span>
                   <span className="font-bold text-zinc-900">PAGE A4</span>
                 </footer>
-              </section>
-            )}
+            </section>
           </div>
         </main>
       </div>

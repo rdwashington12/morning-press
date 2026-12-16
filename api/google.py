@@ -1,0 +1,203 @@
+"""Google data connections for the private Morning Press beta."""
+import base64
+import hashlib
+import json
+import os
+import re
+import secrets
+from datetime import datetime, timedelta, timezone
+from http.cookies import SimpleCookie
+from http.server import BaseHTTPRequestHandler
+from urllib.error import HTTPError
+from urllib.parse import parse_qs, quote, urlencode, urlparse
+from urllib.request import Request, urlopen
+
+import psycopg
+from cryptography.fernet import Fernet
+
+SCOPES = {
+    "gmail": "https://www.googleapis.com/auth/gmail.readonly",
+    "calendar": "https://www.googleapis.com/auth/calendar.events.readonly",
+    "tasks": "https://www.googleapis.com/auth/tasks.readonly",
+}
+
+def required(name):
+    return os.environ[name]
+
+def cipher():
+    return Fernet(required("GOOGLE_TOKEN_ENCRYPTION_KEY").encode())
+
+def read_json(url, *, token=None, form=None, headers=None):
+    request = Request(
+        url,
+        data=urlencode(form).encode() if form is not None else None,
+        headers={**(headers or {}), **({"Authorization": "Bearer " + token} if token else {})},
+    )
+    with urlopen(request, timeout=8) as response:
+        return json.load(response)
+
+def exchange(**values):
+    return read_json("https://oauth2.googleapis.com/token", form={
+        **values,
+        "client_id": required("GOOGLE_CLIENT_ID"),
+        "client_secret": required("GOOGLE_CLIENT_SECRET"),
+    })
+
+def digest(state):
+    return hashlib.sha256(state.encode()).hexdigest()
+
+def origin():
+    return required("PUBLIC_ORIGIN").rstrip("/")
+
+def callback_url():
+    return origin() + "/api/google"
+
+def invited(db, user_id):
+    return db.execute("""
+        select 1 from auth.users as u
+        join morning_press_private.invites as i on i.email = lower(u.email)
+        where u.id = %s and u.email_confirmed_at is not null
+    """, (user_id,)).fetchone() is not None
+
+def google_get(path, token, **query):
+    return read_json("https://www.googleapis.com/" + path + "?" + urlencode(query), token=token)
+
+def get_items(service, bearer, senders):
+    if service == "calendar":
+        now = datetime.now(timezone.utc)
+        data = google_get("calendar/v3/calendars/primary/events", bearer,
+            timeMin=now.isoformat(), timeMax=(now + timedelta(days=7)).isoformat(),
+            singleEvents="true", orderBy="startTime", maxResults=25)
+        return [{"title": item.get("summary", "Calendar event"), "start": item["start"]}
+                for item in data.get("items", [])]
+    if service == "tasks":
+        lists = google_get("tasks/v1/users/@me/lists", bearer, maxResults=10)
+        return [
+            {"title": item.get("title", "Task"), "due": item.get("due")}
+            for group in lists.get("items", [])
+            for item in google_get("tasks/v1/lists/" + quote(group["id"], safe="") + "/tasks",
+                                   bearer, showCompleted="false", maxResults=10).get("items", [])
+            if item.get("status") == "needsAction"
+        ][:30]
+    emails = [s.strip() for s in senders[:12] if isinstance(s, str)
+              and re.fullmatch(r"[\w.+-]+@[\w.-]+\.[a-zA-Z]{2,}", s.strip(), re.ASCII)]
+    if not emails:
+        return []
+    data = google_get("gmail/v1/users/me/messages", bearer,
+                      q="newer_than:7d {" + " ".join("from:" + s for s in emails) + "}", maxResults=12)
+    items = []
+    for message in data.get("messages", []):
+        detail = google_get("gmail/v1/users/me/messages/" + quote(message["id"], safe=""), bearer,
+                            format="metadata")
+        headers = {h["name"].lower(): h["value"] for h in detail.get("payload", {}).get("headers", [])}
+        items.append({"title":headers.get("subject","Newsletter"), "from": headers.get("from",""),
+                      "date":headers.get("date",""), "excerpt":detail.get("snippet","")})
+    return items
+
+class handler(BaseHTTPRequestHandler):
+    def reply(self, status, data=None, **headers):
+        self.send_response(status)
+        self.send_header("Cache-Control", "no-store")
+        for name, value in headers.items():
+            self.send_header(name.replace("_", "-"), value)
+        if data is not None:
+            self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        if data is not None:
+            self.wfile.write(json.dumps(data).encode())
+
+    def do_POST(self):
+        try:
+            auth = self.headers.get("Authorization", "")
+            if not auth.startswith("Bearer "):
+                return self.reply(401, {"error": "Sign in again."})
+            user = read_json(required("SUPABASE_URL").rstrip("/") + "/auth/v1/user",
+                             token=auth[7:], headers={"apikey": required("SUPABASE_PUBLISHABLE_KEY")})
+            length = int(self.headers.get("Content-Length", "0"))
+            if not 0 < length <= 6000:
+                return self.reply(400, {"error": "Invalid request."})
+            request = json.loads(self.rfile.read(length))
+            action = request.get("action")
+            service = request.get("service")
+            if action != "status" and service not in SCOPES:
+                return self.reply(400, {"error": "Unknown Google connection."})
+            with psycopg.connect(required("DATABASE_URL"), connect_timeout=6) as db:
+                if not invited(db, user["id"]):
+                    return self.reply(403, {"error": "An invitation is required."})
+                if action == "status":
+                    rows = db.execute("select service from morning_press_private.google_connections where user_id=%s",
+                                      (user["id"],)).fetchall()
+                    return self.reply(200, {"connected": [r[0] for r in rows]})
+                if action == "connect":
+                    return self.start(db, user["id"], service)
+                row = db.execute("""
+                    select encrypted_refresh_token from morning_press_private.google_connections
+                    where user_id=%s and service=%s
+                """, (user["id"], service)).fetchone()
+                if action == "disconnect":
+                    db.execute("delete from morning_press_private.google_connections where user_id=%s and service=%s",
+                               (user["id"], service))
+                    db.commit()
+                    return self.reply(200, {"connected": False})
+                if action != "sync" or not row:
+                    return self.reply(409, {"error": "Connect Google before syncing."})
+                refresh = cipher().decrypt(row[0].encode()).decode()
+                token = exchange(refresh_token=refresh, grant_type="refresh_token")
+                return self.reply(200, {"items": get_items(service, token["access_token"], request.get("senders") or [])})
+        except HTTPError as error:
+            if error.code in (400, 401, 403):
+                return self.reply(409, {"error": "Google access could not be refreshed. Reconnect the service and try again."})
+            return self.reply(502, {"error": "A provider is unavailable."})
+        except Exception:
+            return self.reply(503, {"error": "Google connection setup is incomplete or temporarily unavailable."})
+
+    def start(self, db, user_id, service):
+        state, verifier = secrets.token_urlsafe(32), secrets.token_urlsafe(56)
+        challenge = base64.urlsafe_b64encode(hashlib.sha256(verifier.encode()).digest()).rstrip(b"=").decode()
+        db.execute("delete from morning_press_private.oauth_requests where expires_at < now()")
+        db.execute("""
+            insert into morning_press_private.oauth_requests
+            (state_digest,user_id,service,encrypted_verifier,expires_at)
+            values (%s,%s,%s,%s, now() + interval '10 minutes')
+        """, (digest(state), user_id, service, cipher().encrypt(verifier.encode()).decode()))
+        db.commit()
+        query = urlencode(dict(client_id=required("GOOGLE_CLIENT_ID"), redirect_uri=callback_url(),
+            response_type="code", scope=SCOPES[service], access_type="offline", prompt="consent",
+            state=state, code_challenge=challenge, code_challenge_method="S256"))
+        return self.reply(200, {"url": "https://accounts.google.com/o/oauth2/v2/auth?" + query},
+            Set_Cookie="mp_google_state=" + state + "; Path=/api/google; HttpOnly; Secure; SameSite=Lax; Max-Age=600")
+
+    def do_GET(self):
+        try:
+            query = parse_qs(urlparse(self.path).query)
+            state = query["state"][0]
+            cookie = SimpleCookie(self.headers.get("Cookie", ""))
+            if not secrets.compare_digest(cookie["mp_google_state"].value, state):
+                raise ValueError("state")
+            with psycopg.connect(required("DATABASE_URL"), connect_timeout=6) as db:
+                row = db.execute("""
+                    delete from morning_press_private.oauth_requests
+                    where state_digest=%s and expires_at>now()
+                    returning user_id,service,encrypted_verifier
+                """, (digest(state),)).fetchone()
+                db.commit()
+                if not row or not invited(db, row[0]):
+                    raise ValueError("invite")
+                user_id, service, verifier = row
+                token = exchange(code=query["code"][0], redirect_uri=callback_url(), grant_type="authorization_code",
+                                 code_verifier=cipher().decrypt(verifier.encode()).decode())
+                scopes = token.get("scope", "").split()
+                if SCOPES[service] not in scopes or not token.get("refresh_token"):
+                    raise ValueError("scope")
+                db.execute("""
+                    insert into morning_press_private.google_connections
+                    (user_id, service, encrypted_refresh_token, scopes) values (%s,%s,%s,%s)
+                    on conflict (user_id,service) do update set
+                      encrypted_refresh_token=excluded.encrypted_refresh_token, scopes=excluded.scopes, updated_at=now()
+                """, (user_id, service, cipher().encrypt(token["refresh_token"].encode()).decode(), scopes))
+            result = "connected"
+        except Exception:
+            result = "failed"
+        return self.reply(303, Location=origin() + "/?google=" + result,
+            Set_Cookie="mp_google_state=; Path=/api/google; HttpOnly; Secure; SameSite=Lax; Max-Age=0")
+
