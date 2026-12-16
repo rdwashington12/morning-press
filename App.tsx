@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import ThemeToggle from './ThemeToggle';
 import NewsSourcePicker from './NewsSourcePicker';
+import { feedsForTopics, maxManualFeeds } from './publisherCatalog';
 import {
   Newspaper,
   Printer,
@@ -514,7 +515,9 @@ function EditorialComicStrip() {
 export default function App({ initialPreferences = {}, initialEdition = null, onSaveProfile = null, onSaveEdition = null, accountPanel = null, onGenerateEdition = null, renderGoogleConnections = null } = {}) {
   const [prefs, setPrefs] = useState(() => ({ ...INITIAL_PREFERENCES, ...initialPreferences }));
   const newsletterSenderText = typeof prefs.newsletterSenders === 'string' ? prefs.newsletterSenders : '';
-  const [sourceView, setSourceView] = useState('publishers');
+  const [workspaceView, setWorkspaceView] = useState('edition');
+  const libraryOpen = workspaceView === 'publishers';
+  const chosenTopics = Array.isArray(prefs.publisherTopics) ? prefs.publisherTopics : [];
   const [edition, setEdition] = useState(() => ({ ...INITIAL_EDITION, ...initialEdition }));
   const [generating, setGenerating] = useState(false);
   const [savingAccount, setSavingAccount] = useState(false);
@@ -608,15 +611,15 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
   const saveAccountChanges = async (kind) => {
     setSavingAccount(true);
     try {
-      if (kind === 'profile') {
+      if (kind !== 'edition') {
         await onSaveProfile({ ...prefs, feeds: customNewsSites });
-        showToast('Profile saved.');
+        showToast(kind === 'sources' ? 'Sources saved.' : 'Profile saved.');
       } else {
         await onSaveEdition(prefs.mastheadTitle.trim() || 'My Ledger', edition);
         showToast('Edition saved.');
       }
     } catch {
-      showToast(kind === 'profile' ? 'Could not save the profile. Try again.' : 'Could not save the edition. Try again.');
+      showToast(kind === 'sources' ? 'Could not save your sources. Try again.' : kind === 'profile' ? 'Could not save the profile. Try again.' : 'Could not save the edition. Try again.');
     } finally {
       setSavingAccount(false);
     }
@@ -625,9 +628,10 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
   const generateLiveEdition = async () => {
     setGenerating(true);
     try {
-      const news = await onGenerateEdition(customNewsSites, newsletterSenderText, prefs.timezone);
+      const news = await onGenerateEdition(activePublisherFeeds, newsletterSenderText, prefs.timezone);
       setEdition({ ...INITIAL_EDITION, ...news });
       setActivePageTab('ALL');
+      setWorkspaceView('edition');
       showToast(news.sourceNotes.length ? 'Edition generated. See Source notes on the front page.' : 'Edition generated.');
     } catch (error) {
       console.error('Edition generation failed', error instanceof Error ? error.name : 'Unknown error',
@@ -942,6 +946,8 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
     }
   ]);
 
+  const activePublisherFeeds = onGenerateEdition ? feedsForTopics(customNewsSites, chosenTopics) : customNewsSites;
+
   const activeInboxDispatches = useMemo(() => {
     if (edition.isLiveEdition) return edition.inboxDispatches;
     const selected = discoveredNewsletters.filter((n) => n.enabled);
@@ -974,8 +980,8 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
       showToast('Enter a public HTTPS RSS or Atom link.');
       return false;
     }
-    if (customNewsSites.length >= 6 || customNewsSites.some(site => site.feedUrl === parsed.href)) {
-      showToast(customNewsSites.length >= 6 ? 'You can save up to six feeds.' : 'This feed is already listed.');
+    if (customNewsSites.length >= maxManualFeeds || customNewsSites.some(site => site.feedUrl === parsed.href)) {
+      showToast(customNewsSites.length >= maxManualFeeds ? `You can save up to ${maxManualFeeds} individual sources.` : 'This feed is already listed.');
       return false;
     }
     const site = { id: crypto.randomUUID(), name: name || parsed.hostname, url: parsed.href,
@@ -1478,7 +1484,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
       <header className="mp-toolbar no-print sticky top-0 z-30 border-b">
         <div className="px-3 py-2 flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <button
+            {!libraryOpen && <button
               onClick={() => setStudioOpen((v) => !v)}
               type="button"
               className="mp-icon-button"
@@ -1488,17 +1494,22 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
               aria-controls="newsroom-sidebar"
             >
               {studioOpen ? <PanelLeftClose size={18} aria-hidden="true" /> : <PanelLeftOpen size={18} aria-hidden="true" />}
-            </button>
+            </button>}
 
             <div className="h-4 w-px bg-zinc-200 hidden sm:block" />
 
             <div className="flex items-center gap-2.5">
               <div className="mp-wordmark"><span aria-hidden="true">L</span> My Ledger</div>
-              {edition.isSampleData && <span className="text-[11px] text-zinc-600">Sample issue</span>}
+              {!libraryOpen && edition.isSampleData && <span className="text-[11px] text-zinc-600">Sample issue</span>}
             </div>
           </div>
 
-          <div className="flex items-center gap-2 flex-wrap">
+          {onGenerateEdition && <nav aria-label="Workspace" className="publisher-workspace-tabs">
+            <button type="button" aria-pressed={!libraryOpen} onClick={() => setWorkspaceView('edition')}>Edition</button>
+            <button type="button" aria-pressed={libraryOpen} onClick={() => setWorkspaceView('publishers')}>Publisher library</button>
+          </nav>}
+
+          {!libraryOpen && <div className="flex items-center gap-2 flex-wrap">
             <div className="flex items-center bg-zinc-100 p-0.5 rounded-md border border-zinc-200 text-xs">
               {[
                 { id: 'ALL', label: 'All 4' },
@@ -1562,10 +1573,11 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                 4-Page Spread
               </button>
             </div>
-          </div>
+          </div>}
 
           <div className="flex flex-wrap items-center gap-2">
             <ThemeToggle />
+            {!libraryOpen && <>
             {!accountPanel && <>
             <button
               onClick={handleGenerateTodaysIssue}
@@ -1611,6 +1623,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
               <Printer className="w-3.5 h-3.5" />
               <span>Print / PDF</span>
             </button>
+            </>}
           </div>
         </div>
 
@@ -1643,7 +1656,16 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
         </div>
       )}
 
-      <div className="studio-layout flex min-h-[calc(100vh-var(--studio-toolbar-height))] flex-col md:flex-row">
+      {libraryOpen && <NewsSourcePicker feeds={customNewsSites} chosenTopics={chosenTopics}
+        toggleTopic={id => setPrefs(previous => {
+          const selected = Array.isArray(previous.publisherTopics) ? previous.publisherTopics : [];
+          return { ...previous, publisherTopics: selected.includes(id) ? selected.filter(value => value !== id) : [...selected, id] };
+        })}
+        addFeed={addLiveFeed} updateFeed={(id, update) => setCustomNewsSites(sites => sites.map(site => site.id === id ? { ...site, ...update } : site))}
+        removeFeed={id => setCustomNewsSites(sites => sites.filter(site => site.id !== id))}
+        save={() => saveAccountChanges('sources')} generate={generateLiveEdition} saving={savingAccount} generating={generating} />}
+
+      <div className={`studio-layout flex min-h-[calc(100vh-var(--studio-toolbar-height))] flex-col md:flex-row${libraryOpen ? ' studio-edition-offscreen' : ''}`}>
         {studioOpen && (
           <aside id="newsroom-sidebar" aria-label="Newsroom sidebar" className="no-print studio-sidebar w-full shrink-0 md:w-[320px]">
             <nav aria-label="Edition tools" className="studio-navigation">
@@ -1676,18 +1698,8 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
 
             <div key={studioTab} className="studio-tab-content flex-1 space-y-4 text-sm">
               {studioTab === 'sources' && onGenerateEdition && <>
-                <div className="grid grid-cols-2 gap-1" aria-label="Source type">
-                  {[['publishers', 'Publishers'], ['google', 'Gmail & Google']].map(([id, label]) => <button
-                    type="button" className="studio-tab" key={id} aria-pressed={sourceView === id} onClick={() => setSourceView(id)}>{label}</button>)}
-                </div>
-                <div hidden={sourceView !== 'publishers'}>
-                  <NewsSourcePicker feeds={customNewsSites} addFeed={addLiveFeed}
-                    updateFeed={(id, update) => setCustomNewsSites(sites => sites.map(site => site.id === id ? { ...site, ...update } : site))}
-                    removeFeed={id => setCustomNewsSites(sites => sites.filter(site => site.id !== id))} />
-                </div>
-                <div hidden={sourceView !== 'google'}>
-                  {renderGoogleConnections?.(newsletterSenderText, newsletterSenders => setPrefs(previous => ({ ...previous, newsletterSenders })))}
-                </div>
+                <button type="button" className="publisher-button" onClick={() => setWorkspaceView('publishers')}>Open publisher library</button>
+                {renderGoogleConnections?.(newsletterSenderText, newsletterSenders => setPrefs(previous => ({ ...previous, newsletterSenders })))}
               </>}
 
               {studioTab === 'sources' && !onGenerateEdition && (
@@ -2450,7 +2462,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
             </div>
             {onSaveProfile && ['personalize', 'sources'].includes(studioTab) &&
               <div className="studio-actions">
-                <button type="button" className="mp-button" disabled={savingAccount || generating} onClick={() => saveAccountChanges('profile')}>{savingAccount ? 'Saving…' : studioTab === 'sources' ? 'Save sources' : 'Save profile'}</button>
+                <button type="button" className="mp-button" disabled={savingAccount || generating} onClick={() => saveAccountChanges(studioTab === 'sources' ? 'sources' : 'profile')}>{savingAccount ? 'Saving…' : studioTab === 'sources' ? 'Save sources' : 'Save profile'}</button>
               </div>}
             {accountPanel}
           </aside>
@@ -2521,7 +2533,7 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
                         <div className="border-t border-b border-zinc-300 py-0.5 mb-1 flex items-center justify-between text-[9px] font-editorial">
                           <span className="font-semibold text-zinc-900">{edition.leadStory.byline}</span>
                           <span className="font-mono-tabular text-[8px] text-zinc-500">
-                            {customNewsSites.filter((s) => s.enabled).length} FEEDS ·{' '}
+                            {activePublisherFeeds.filter((s) => s.enabled).length} FEEDS ·{' '}
                             {activeInboxDispatches.length} INBOX
                           </span>
                         </div>
@@ -2621,8 +2633,9 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
 
                           <div className="mt-1.5 border-t border-dotted border-zinc-400 pt-1 text-[8px] font-editorial italic text-zinc-600 leading-tight">
                             Active Sources:{' '}
-                            {customNewsSites
+                            {activePublisherFeeds
                               .filter((s) => s.enabled)
+                              .slice(0, 6)
                               .map((s) => s.name)
                               .join(' · ') || 'Default Wire'}{' '}
                             · {activeInboxDispatches.length} Inbox Dispatches on A2.

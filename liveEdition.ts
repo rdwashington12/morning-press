@@ -8,35 +8,41 @@ const services = { gmail: 'Gmail', calendar: 'Google Calendar', tasks: 'Google T
 type Service = keyof typeof services;
 
 export async function loadLiveSources(token: string, key: string, feeds: Feed[], senderText: string) {
-  const urls = feeds.filter(feed => feed.enabled).map(feed => feed.feedUrl);
+  const enabledFeeds = feeds.filter(feed => feed.enabled);
+  const batches: string[][] = [];
+  for (let i = 0; i < enabledFeeds.length; i += 6) batches.push(enabledFeeds.slice(i, i + 6).map(feed => feed.feedUrl));
   const senders = (typeof senderText === 'string' ? senderText : '').split(',').map(sender => sender.trim()).filter(Boolean).slice(0, 12);
   const notes: string[] = [];
   const articles: Array<Article & { id: string; section: string }> = [];
   const google: Partial<Record<Service, Item[]>> = {};
-  const [feedResult, connections] = await Promise.allSettled([
-    (async () => {
-      if (!urls.length) return [] as FeedResult[];
+  const [feedResults, connections] = await Promise.all([
+    Promise.allSettled(batches.map(async urls => {
       const response = await fetch('/api/feeds', { method: 'POST',
         headers: { Authorization: `Bearer ${token}`, apikey: key, 'Content-Type': 'application/json' },
         body: JSON.stringify({ urls }) });
       const data = await response.json();
       if (!response.ok || !Array.isArray(data.feeds)) throw Error('Feed service returned no results.');
       return data.feeds as FeedResult[];
-    })(),
-    googleRequest(token, { action: 'status' }),
+    })),
+    googleRequest(token, { action: 'status' }).catch(() => null),
   ]);
-  if (feedResult.status === 'fulfilled') {
-    feeds.filter(feed => feed.enabled).forEach(feed => {
-      const result = feedResult.value.find(item => item.url === feed.feedUrl);
-      if (!result || result.error) notes.push(`${feed.name}: Feed unavailable.`);
-      else if (!result.items.length) notes.push(`${feed.name}: No stories found.`);
-      result?.items.forEach((item, index) => articles.push({ ...item, source: item.source || feed.name,
-        id: `${feed.id}-${index}`, section: feed.section }));
-    });
-  } else notes.push('News feeds could not be refreshed.');
+  const byUrl = new Map(feedResults.flatMap(result => result.status === 'fulfilled' ? result.value : [])
+    .map(result => [result.url, result]));
+  const unreadable: string[] = [];
+  const byFeed = enabledFeeds.map(feed => {
+    const result = byUrl.get(feed.feedUrl);
+    if (!result || result.error) unreadable.push(feed.name);
+    return result?.items.map((item, index) => ({ ...item, source: item.source || feed.name,
+      id: `${feed.id}-${index}`, section: feed.section })) ?? [];
+  });
+  if (unreadable.length) notes.push(`Feeds unavailable: ${unreadable.slice(0, 5).join(', ')}${unreadable.length > 5 ? ` and ${unreadable.length - 5} more` : ''}.`);
+  // Take one story per publisher before moving on to its next story.
+  for (let row = 0; row < Math.max(0, ...byFeed.map(items => items.length)); row++) {
+    for (const items of byFeed) if (items[row]) articles.push(items[row]);
+  }
 
-  if (connections.status === 'fulfilled' && Array.isArray(connections.value.connected)) {
-    const connected = (Object.keys(services) as Service[]).filter(service => connections.value.connected.includes(service));
+  if (Array.isArray(connections?.connected)) {
+    const connected = (Object.keys(services) as Service[]).filter(service => connections.connected.includes(service));
     if (connected.includes('gmail') && !senders.length) notes.push('Choose Gmail newsletters under News & newsletters.');
     await Promise.all(connected.filter(service => service !== 'gmail' || senders.length).map(async service => {
       try {
