@@ -9,7 +9,7 @@ type Service = keyof typeof services;
 
 export async function loadLiveSources(token: string, key: string, feeds: Feed[], senderText: string) {
   const urls = feeds.filter(feed => feed.enabled).map(feed => feed.feedUrl);
-  const senders = senderText.split(',').map(sender => sender.trim()).filter(Boolean).slice(0, 12);
+  const senders = (typeof senderText === 'string' ? senderText : '').split(',').map(sender => sender.trim()).filter(Boolean).slice(0, 12);
   const notes: string[] = [];
   const articles: Array<Article & { id: string; section: string }> = [];
   const google: Partial<Record<Service, Item[]>> = {};
@@ -20,7 +20,7 @@ export async function loadLiveSources(token: string, key: string, feeds: Feed[],
         headers: { Authorization: `Bearer ${token}`, apikey: key, 'Content-Type': 'application/json' },
         body: JSON.stringify({ urls }) });
       const data = await response.json();
-      if (!response.ok) throw Error(data.error);
+      if (!response.ok || !Array.isArray(data.feeds)) throw Error('Feed service returned no results.');
       return data.feeds as FeedResult[];
     })(),
     googleRequest(token, { action: 'status' }),
@@ -35,12 +35,13 @@ export async function loadLiveSources(token: string, key: string, feeds: Feed[],
     });
   } else notes.push('News feeds could not be refreshed.');
 
-  if (connections.status === 'fulfilled') {
+  if (connections.status === 'fulfilled' && Array.isArray(connections.value.connected)) {
     const connected = (Object.keys(services) as Service[]).filter(service => connections.value.connected.includes(service));
     if (connected.includes('gmail') && !senders.length) notes.push('Add newsletter sender addresses to include Gmail.');
     await Promise.all(connected.filter(service => service !== 'gmail' || senders.length).map(async service => {
       try {
         const result = await googleRequest(token, { action: 'sync', service, senders });
+        if (!Array.isArray(result.items)) throw Error('Google returned no results.');
         google[service] = result.items;
       } catch {
         notes.push(`${services[service]} could not be refreshed.`);
@@ -54,7 +55,7 @@ export async function loadLiveSources(token: string, key: string, feeds: Feed[],
 
 export function assembleLiveEdition(data: Awaited<ReturnType<typeof loadLiveSources>>, timezone: string) {
   const now = new Date();
-  const zone = timezone.split(' ')[0];
+  const zone = (typeof timezone === 'string' && timezone.trim() ? timezone : 'America/New_York').split(' ')[0];
   const timeZone = (() => {
     try { new Intl.DateTimeFormat('en', { timeZone: zone }); return zone; }
     catch { return 'America/New_York'; }

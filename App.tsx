@@ -626,7 +626,9 @@ export default function App({ initialPreferences = {}, initialEdition = null, on
       setEdition({ ...INITIAL_EDITION, ...news });
       setActivePageTab('ALL');
       showToast(news.sourceNotes.length ? 'Edition generated. See Source notes on the front page.' : 'Edition generated.');
-    } catch {
+    } catch (error) {
+      console.error('Edition generation failed', error instanceof Error ? error.name : 'Unknown error',
+        error instanceof Error ? error.stack?.split('\n').slice(1, 4).join('\n') : '');
       showToast('Could not generate your edition. Try again.');
     } finally {
       setGenerating(false);
